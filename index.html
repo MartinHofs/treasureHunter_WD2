@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Treasure Hunter</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- STEP 1: add the internal <script> block here (see the guide) -->
+</head>
+<body>
+  <noscript>
+    <p class="noscript">This game needs JavaScript. Turn JavaScript on in the browser and reload the page.</p>
+  </noscript>
+
+  <header>
+    <h1 id="gameTitle"></h1>
+    <p id="banner"></p>
+  </header>
+
+  <!-- START SCREEN -->
+  <section id="startScreen">
+    <!-- STEP 3: event attributes are added to the form and its fields (see the guide) -->
+    <form id="startForm" method="get" action="#">
+      <label for="playerName">Name</label>
+      <input type="text" id="playerName" name="playerName" maxlength="12">
+      <span id="nameCount">0 / 12</span>
+
+      <label for="playerClass">Class</label>
+      <select id="playerClass" name="playerClass">
+        <option value="warrior">Warrior</option>
+        <option value="rogue">Rogue</option>
+        <option value="mage">Mage</option>
+      </select>
+      <p id="classInfo"></p>
+
+      <label for="bonusGold">Bonus gold (0 to 100)</label>
+      <input type="text" id="bonusGold" name="bonusGold" value="0">
+
+      <button type="submit">Start the hunt</button>
+      <p id="formError" class="error"></p>
+    </form>
+  </section>
+
+  <!-- GAME SCREEN -->
+  <main id="gameArea">
+    <section class="board">
+      <div id="grid"></div>
+      <p id="hoverInfo"></p>
+      <div class="pad">
+        <button onclick="movePlayer('up')">Up</button>
+        <button onclick="movePlayer('left')">Left</button>
+        <button onclick="movePlayer('down')">Down</button>
+        <button onclick="movePlayer('right')">Right</button>
+        <button onclick="quitGame()" class="quit">Quit</button>
+      </div>
+      <div class="panel status">
+        <p id="lastEvent"></p>
+        <p id="hintTarget"></p>
+        <p id="hint"></p>
+        <p id="bestDistance"></p>
+      </div>
+      <details class="panel howto" open>
+        <summary>How to play</summary>
+        <ul>
+          <li><strong>Goal:</strong> find the Key (<strong>K</strong>), then reach the treasure chest (<strong>T</strong>).</li>
+          <li><strong>Move:</strong> arrow keys, W A S D, or the buttons. Every square left behind stays revealed.</li>
+          <li><strong>Squares:</strong> <strong>X</strong> trap (lose health), <strong>$</strong> loot (gold and an item), <strong>E</strong> goblin (a dice fight), <strong>K</strong> the Key, <strong>T</strong> treasure chest.</li>
+          <li><strong>Hint:</strong> says how close the next goal is. It points to the Key until the Key is in the pack, then to the chest. The line above it repeats the newest event.</li>
+          <li><strong>Pack:</strong> holds 3 items. <strong>Use first</strong> uses up the first item (Healing Herb, Gem, Silver Pouch). Rope and Key work while carried and sit at the end. <strong>Drop last</strong> removes the last item to make room. <strong>Sort</strong> puts the pack in alphabetical order.</li>
+        </ul>
+      </details>
+    </section>
+
+    <aside class="side">
+      <div class="panel">
+        <h2>Stats</h2>
+        <p>Name: <span id="statName"></span></p>
+        <p>Health: <span id="statHealth"></span></p>
+        <p>Gold: <span id="statGold"></span></p>
+        <p>Steps: <span id="statSteps"></span></p>
+        <p>Gold per step: <span id="statGoldPerStep"></span></p>
+        <p>Started: <span id="statStarted"></span></p>
+      </div>
+
+      <div class="panel">
+        <h2>Inventory</h2>
+        <ul id="inventory"></ul>
+        <button onclick="useFirstItem()">Use first</button>
+        <button onclick="dropLastItem()">Drop last</button>
+        <button onclick="sortInventory()">Sort</button>
+      </div>
+
+      <div class="panel">
+        <h2>Log</h2>
+        <div id="log"></div>
+      </div>
+
+      <div class="panel">
+        <h2>High scores</h2>
+        <ol id="scores"></ol>
+        <p id="nextChallenge"></p>
+        <p id="screenInfo"></p>
+      </div>
+    </aside>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>

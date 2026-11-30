@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Scratch page (Step 12)</title>
+</head>
+<body>
+  <h1>Scratch page</h1>
+  <p>This page is separate from the game. It is used for the Step 12 experiments.</p>
+  <button onclick="writeAfterLoad()">Run document.write after load</button>
+  <p id="evalResult"></p>
+
+  <!-- Part D: comparing innerHTML, innerText and textContent -->
+  <p id="demo"><span>Hello <span style="display: none;">World</span></span></p>
+  <button onclick="compareProperties()">Compare the three properties</button>
+
+  <script>
+    // TODO (Step 12, part A): call document.write while the page is still loading
+    //                         (directly in this script block) and note where the text appears.
+
+    function writeAfterLoad() {
+      // TODO (Step 12, part B): call document.write here (runs after the page has loaded)
+      //                         and note what happens to the rest of the page.
+    }
+
+    // TODO (Step 12, part C): put the result of eval("2 + 3 * 4") in the element with id evalResult
+
+    function compareProperties() {
+      // TODO (Step 12, part D): log innerHTML, innerText and textContent of the element with id demo
+    }
+  </script>
+</body>
+</html>

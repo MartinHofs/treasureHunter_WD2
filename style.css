@@ -1,0 +1,80 @@
+:root { --cell: 56px; }
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: system-ui, Arial, sans-serif;
+  margin: 0;
+  padding: 1rem;
+  background: #f1f5f9;
+  color: #1f2937;
+  line-height: 1.4;
+}
+
+header { text-align: center; }
+h1 { color: #0f766e; margin: 0.2rem 0; }
+h2 { margin: 0 0 0.4rem; font-size: 1.05rem; color: #0f766e; }
+
+.hidden { display: none !important; }
+.error { color: #b91c1c; font-weight: bold; min-height: 1.4em; }
+.noscript { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 0.6rem 1rem; }
+
+/* start form */
+#startScreen { max-width: 420px; margin: 1rem auto; background: white; padding: 1rem 1.2rem; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+#startForm label { display: block; margin-top: 0.7rem; font-weight: bold; }
+#startForm input[type="text"], #startForm select { width: 100%; padding: 0.4rem; border: 1px solid #94a3b8; border-radius: 4px; }
+#nameCount { font-size: 0.85rem; color: #64748b; }
+#classInfo { font-size: 0.9rem; color: #475569; min-height: 1.3em; }
+button { background: #0f766e; color: white; border: 0; border-radius: 4px; padding: 0.4rem 0.8rem; cursor: pointer; margin: 0.15rem; }
+button:hover { background: #115e59; }
+button.quit { background: #b45309; }
+
+/* game layout (cleaned up) */
+#gameArea { display: grid; grid-template-columns: auto minmax(260px, 360px); gap: 1rem; justify-content: center; align-items: start; max-width: 1000px; margin: 0 auto; }
+.board { min-width: 0; }
+.side { min-width: 0; }
+@media (max-width: 760px) { #gameArea { grid-template-columns: 1fr; } }
+.panel { background: white; padding: 0.7rem 0.9rem; border-radius: 8px; margin-bottom: 0.8rem; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+.panel p { margin: 0.2rem 0; }
+.pad { margin: 0.5rem 0 0.8rem; }
+.status #lastEvent { min-height: 2.6em; background: #f0fdfa; border-left: 4px solid #0f766e; padding: 0.3rem 0.6rem; border-radius: 4px; font-weight: bold; margin-bottom: 0.5rem; }
+.status #hintTarget { color: #475569; font-size: 0.9rem; margin-bottom: 0; }
+.howto summary { cursor: pointer; font-weight: bold; color: #0f766e; font-size: 1.05rem; }
+.howto ul { margin: 0.5rem 0 0; padding-left: 1.2rem; font-size: 0.9rem; }
+.howto li { margin-bottom: 0.35rem; }
+.side .panel button { margin: 0.15rem 0.3rem 0.15rem 0; }
+#inventory:empty::before { content: "The pack is empty."; color: #64748b; font-style: italic; list-style: none; margin-left: -1.2rem; }
+#inventory li { margin-bottom: 0.25rem; font-size: 0.9rem; }
+
+#grid { display: grid; gap: 4px; justify-content: start; }
+.cell {
+  width: var(--cell);
+  height: var(--cell);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #cbd5e1;
+  border-radius: 6px;
+  font-weight: bold;
+  font-size: 1.2rem;
+  cursor: default;
+  user-select: none;
+}
+.cell:hover { outline: 2px solid #f59e0b; }
+.cell.revealed { background: #e2e8f0; }
+.cell.trap { background: #fecaca; color: #b91c1c; }
+.cell.loot { background: #fef3c7; color: #b45309; }
+.cell.enemy { background: #fed7aa; color: #9a3412; }
+.cell.key { background: #e0e7ff; color: #3730a3; }
+.cell.treasure { background: #bbf7d0; color: #15803d; }
+.cell.player { background: #0f766e; color: white; }
+
+#hoverInfo { min-height: 1.3em; color: #64748b; font-size: 0.9rem; }
+#hint { font-weight: bold; color: #0f766e; }
+#bestDistance { font-size: 0.9rem; color: #475569; }
+
+#inventory { margin: 0.2rem 0 0.5rem; padding-left: 1.2rem; min-height: 1.4em; }
+#log { height: 150px; overflow-y: auto; font-size: 0.9rem; }
+#log p { margin: 0.1rem 0; }
+#scores { margin: 0; padding-left: 1.4rem; font-size: 0.9rem; }
+#nextChallenge, #screenInfo { font-size: 0.85rem; color: #475569; margin: 0.3rem 0 0; }
