@@ -17,8 +17,8 @@ const FATIGUE_EVERY = 5;
 // GIVEN: data used by later steps
 const CLASSES = {
   warrior: { health: 100, attack: 12, description: "Sturdy fighter. Health 100, attack 12." },
-  rogue:   { health: 80,  attack: 9,  description: "Quick and careful. Health 80, attack 9." },
-  mage:    { health: 70,  attack: 15, description: "Fragile but powerful. Health 70, attack 15." }
+  rogue: { health: 80, attack: 9, description: "Quick and careful. Health 80, attack 9." },
+  mage: { health: 70, attack: 15, description: "Fragile but powerful. Health 70, attack 15." }
 };
 const TILE_SYMBOLS = { empty: "·", trap: "X", loot: "$", enemy: "E", key: "K", treasure: "T" };
 const LOOT_ITEMS = ["Gem", "Rope", "Healing Herb", "Silver Pouch"];
@@ -55,11 +55,33 @@ window.onload = startUp;
 /* ================= STEP 2: stats, operators, types ================= */
 function practiceBasics() {
   // TODO (Step 2): operator and type practice (see the guide for the exact list)
+  let value = 10;
+  console.log(value);
+  value += 5;
+  console.log(value);
+  value -= 3;
+  console.log(value);
+  value *= 2;
+  console.log(value);
+  value /= 4;
+  console.log(value);
+  value %= 4;
+  console.log(value);
+  value++;
+  console.log(value);
+  value--;
+  console.log(value);
+  console.log(typeof("5"), typeof(5), typeof(true), typeof(null), typeof(undefined))
+  console.log("5" + 3, Number("5") + 3)
+  console.log(parseInt("42px"), parseFloat("3.75abc"), parseInt("abc"), isNaN(parseInt("abc")))
+  console.log("She said 'go' and left")
+  console.log("It's a trap")
 }
 
 function renderStats(name, health, gold, steps) {
   // TODO (Step 2): write the five formatted stats into the page
   // ids: statName, statHealth, statGold, statSteps, statGoldPerStep
+  
 }
 
 
