@@ -5,8 +5,14 @@
 
 /* ================= STEP 1: constants and startup ================= */
 // TODO: add the strict mode directive as the very FIRST statement in this file
+"use strict";
+
 // TODO: declare the constants GRID_SIZE, MAX_HEALTH, TRAP_DAMAGE and FATIGUE_EVERY
 //       (values are listed in the guide)
+const GRID_SIZE = 6;
+const MAX_HEALTH = 100;
+const TRAP_DAMAGE = 15;
+const FATIGUE_EVERY = 5;
 
 // GIVEN: data used by later steps
 const CLASSES = {
@@ -39,8 +45,11 @@ const scores = [];
 
 function startUp() {
   // TODO (Step 1): log the loaded message and put the game title in the heading
+  console.log("GAME LOADED: " + GAME_TITLE);
+  document.getElementById("gameTitle").textContent = GAME_TITLE;
 }
 // TODO (Step 1): run startUp when the window finishes loading
+window.onload = startUp;
 
 
 /* ================= STEP 2: stats, operators, types ================= */
