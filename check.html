@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Treasure Hunter: Check My Work</title>
+<style>
+  body { font-family: system-ui, Arial, sans-serif; background: #f1f5f9; color: #1f2937; margin: 0; padding: 1rem; line-height: 1.45; }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { color: #0f766e; margin: 0.3rem 0; }
+  .card { background: #fff; border-radius: 8px; padding: 0.8rem 1rem; margin: 0.8rem 0; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  label { font-weight: bold; display: block; margin-top: 0.6rem; }
+  input[type=text] { padding: 0.4rem; border: 1px solid #94a3b8; border-radius: 4px; width: 16rem; }
+  button { background: #0f766e; color: #fff; border: 0; border-radius: 4px; padding: 0.5rem 1rem; cursor: pointer; font-size: 1rem; margin-top: 0.8rem; }
+  button:disabled { background: #94a3b8; cursor: default; }
+  code { background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
+  .step { border-left: 5px solid #94a3b8; }
+  .step.pass { border-left-color: #15803d; }
+  .step.fail { border-left-color: #b91c1c; }
+  .step h2 { margin: 0 0 0.3rem; font-size: 1.1rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .badge { font-size: 0.85rem; padding: 2px 8px; border-radius: 10px; background: #e2e8f0; }
+  .pass .badge { background: #dcfce7; color: #166534; }
+  .fail .badge { background: #fee2e2; color: #991b1b; }
+  ul.tests { list-style: none; padding-left: 0; margin: 0.3rem 0 0; }
+  ul.tests li { padding: 0.25rem 0; border-top: 1px solid #e5e7eb; }
+  .ok::before { content: "\2714  "; color: #15803d; font-weight: bold; }
+  .no::before { content: "\2718  "; color: #b91c1c; font-weight: bold; }
+  .msg { margin: 0.2rem 0 0 1.4rem; font-size: 0.92rem; color: #7f1d1d; }
+  .hint { margin: 0.1rem 0 0 1.4rem; font-size: 0.88rem; color: #475569; }
+  .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: bold; background: #ecfdf5; border: 1px solid #86efac; padding: 2px 8px; border-radius: 4px; }
+  .small { font-size: 0.88rem; color: #475569; }
+  #overall { font-size: 1.1rem; font-weight: bold; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Treasure Hunter: Check My Work</h1>
+
+  <div class="card">
+    <p><strong>What this does.</strong> It runs small tests against your own <code>index.html</code> and <code>game.js</code> and shows which functions behave correctly. It never changes your files. The tests use random values every time, so the only way to pass is for the code to really work.</p>
+    <ol>
+      <li>Type the full name exactly as it appears in Canvas.</li>
+      <li>Click <strong>Choose files</strong> and select <code>index.html</code> and <code>game.js</code> from your project folder. Hold Ctrl (Windows) or Cmd (Mac) to pick both at once.</li>
+      <li>Click <strong>Run the checks</strong>.</li>
+      <li>Fix a red item, save your files, choose them again, and run again.</li>
+    </ol>
+    <label for="who">Name (exactly as it appears in Canvas)</label>
+    <input type="text" id="who" maxlength="40" placeholder="First and last name, as shown in Canvas">
+    <p class="small"><strong>The completion codes belong to this name.</strong> Submitting codes without the name used to get them earns no credit, and a misspelled name makes every code invalid.</p>
+    <label for="files">Files</label>
+    <input type="file" id="files" multiple accept=".html,.js">
+    <div><button id="run" disabled>Run the checks</button></div>
+    <p class="small" id="fileinfo">No files chosen yet.</p>
+    <p class="small">If the page freezes, one of your loops never ends. Close the tab, find the loop (a counter that never changes is the usual reason), fix it, and try again. Each step turns green only when every check in it passes. A green step shows a completion code. After a run, a ready-to-paste submission line appears at the bottom of the results.</p>
+  </div>
+
+  <div class="card" id="overallCard" style="display:none"><span id="overall"></span></div>
+  <div id="results"></div>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   Engine
+   ============================================================ */
+function Fail(msg) { this.message = msg; }
+Fail.prototype = Object.create(Error.prototype);
+
+function ri(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function rname() {
+  var names = ["Kit","Mara","Jo","Dex","Sam","Nia","Rue","Tobias","Wren","Ada","Leo","Ivy","Zed","Pax","Quinn"];
+  return pick(names) + (Math.random() < 0.5 ? "" : String(ri(1, 99)));
+}
+function fmt(a) {
+  if (Array.isArray(a)) { return "[" + a.map(fmtInner).join(", ") + "]"; }
+  if (typeof a === "string") { return a; }
+  return fmtInner(a);
+}
+function fmtInner(a) {
+  if (Array.isArray(a)) { return "[" + a.map(fmtInner).join(", ") + "]"; }
+  if (typeof a === "string") { return a; }
+  if (a !== null && typeof a === "object") { try { return JSON.stringify(a); } catch (e) { return String(a); } }
+  return String(a);
+}
+function show(v) {
+  if (v === undefined) { return "undefined"; }
+  if (typeof v === "number" && isNaN(v)) { return "NaN"; }
+  try { return JSON.stringify(v); } catch (e) { return String(v); }
+}
+function eq(actual, expected, label) {
+  if (show(actual) !== show(expected)) {
+    throw new Fail((label ? label + ": " : "") + "expected " + show(expected) + " but got " + show(actual));
+  }
+}
+function ok(cond, msg) { if (!cond) { throw new Fail(msg); } }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+var FN_NAMES = ["afterMove","movePlayer","startGame","startFight","resolveTile","updateHint","renderGrid","renderStats",
+  "renderInventory","endGame","addLog","randomInt","renderScores","applyScreenSize","createPlayer","buildMap","placeTiles",
+  "showClassInfo","validateStart","hasItem","addItem","handleKey","printMap","showGameScreen","setBanner","quitGame","countName"];
+
+var STUBS = '(function(){' +
+  'window.__logs=[];window.__alerts=[];window.__confirms=[];window.__prompts=[];window.__errors=[];' +
+  'window.__promptValue="ABC";window.__confirmValue=false;' +
+  'function f(x){if(Array.isArray(x)){return "["+x.map(f).join(", ")+"]";}if(typeof x==="string"){return x;}' +
+  'if(x!==null&&typeof x==="object"){try{return JSON.stringify(x);}catch(e){return String(x);}}return String(x);}' +
+  'var real=console.log;console.log=function(){window.__logs.push(Array.prototype.map.call(arguments,f).join(" "));try{real.apply(console,arguments);}catch(e){}};' +
+  'window.alert=function(m){window.__alerts.push(String(m));};' +
+  'window.prompt=function(m){window.__prompts.push(String(m));return window.__promptValue;};' +
+  'window.confirm=function(m){window.__confirms.push(String(m));return window.__confirmValue;};' +
+  'window.addEventListener("error",function(e){window.__errors.push(e.message||String(e));});' +
+  '})();';
+
+var MK = 'window.__mk=function(o){var p={name:"Tester",className:"warrior",health:100,attack:12,gold:0,steps:0,row:0,col:0,inventory:[],startTime:new Date(),' +
+  'takeDamage:function(a){this.health-=a;if(this.health<0){this.health=0;}},' +
+  'heal:function(a){this.health+=a;if(this.health>100){this.health=100;}},' +
+  'addGold:function(a){this.gold+=a;},isAlive:function(){return this.health>0;},' +
+  'getStartLabel:function(){return "x";},getElapsedSeconds:function(){return Math.round((new Date()-this.startTime)/1000);}};' +
+  'for(var k in o){p[k]=o[k];}return p;};';
+
+function buildSrcdoc(htmlText, jsText) {
+  var h = htmlText.replace(/<script[^>]*\bsrc\s*=\s*["'][^"']*game\.js["'][^>]*>\s*<\/script>/gi, "");
+  var stub = "<script>" + STUBS + "<\/script>";
+  if (/<head[^>]*>/i.test(h)) { h = h.replace(/<head[^>]*>/i, function (m) { return m + stub; }); }
+  else { h = stub + h; }
+  var game = "<script>" + jsText.replace(/<\/script/gi, "<\\/script") + "\n<\/script>";
+  if (/<\/body>/i.test(h)) { h = h.replace(/<\/body>/i, function () { return game + "</body>"; }); }
+  else { h += game; }
+  return h;
+}
+
+function makeContext(frame, htmlText, jsText, loadInfo) {
+  var win = frame.contentWindow;
+  var doc = win.document;
+  var T = { win: win, doc: doc, html: htmlText, js: jsText, loadLogs: loadInfo.logs, loadErrors: loadInfo.errors, orig: {} };
+  win.eval(MK);
+  FN_NAMES.forEach(function (n) { if (typeof win[n] === "function") { T.orig[n] = win[n]; } });
+  T.origRandom = win.Math.random;
+  T.logs = function () { return win.__logs; };
+  T.alerts = function () { return win.__alerts; };
+  T.logTexts = function () {
+    var ps = doc.querySelectorAll("#log p");
+    return Array.prototype.map.call(ps, function (p) { return p.textContent; });
+  };
+  T.begin = function () {
+    FN_NAMES.forEach(function (n) { if (T.orig[n]) { win[n] = T.orig[n]; } });
+    win.Math.random = T.origRandom;
+    win.__logs.length = 0; win.__alerts.length = 0; win.__confirms.length = 0; win.__prompts.length = 0;
+    win.__promptValue = "ABC"; win.__confirmValue = false;
+    var lg = doc.getElementById("log"); if (lg) { lg.textContent = ""; }
+    var le = doc.getElementById("lastEvent"); if (le) { le.textContent = ""; }
+    T.budget(5000);
+    try { win.eval("gameOver = false; bestDistance = Infinity;"); } catch (e) {}
+  };
+  T.budget = function (limit) {
+    var count = 0;
+    win.Math.random = function () {
+      count++;
+      if (count > limit) { throw new Fail("Something ran far too long (a loop that never ends?). Check the loop condition and what changes each time through."); }
+      return T.origRandom.call(win.Math);
+    };
+  };
+  T.rng = function (fn) {
+    var i = 0;
+    win.Math.random = function () {
+      i++;
+      if (i > 3000) { throw new Fail("The code kept asking for random numbers far too long (a loop that never ends?)."); }
+      return fn(i - 1);
+    };
+  };
+  T.set = function (name, value) {
+    win.__tmp = null;
+    win.eval(name + " = " + JSON.stringify(value) + ";");
+  };
+  T.setPlayer = function (o) {
+    if (o === null) { win.eval("player = null;"); return; }
+    win.eval("player = __mk(" + JSON.stringify(o) + ");");
+  };
+  T.get = function (expr) { return JSON.parse(win.eval("JSON.stringify(" + expr + ")") || "null"); };
+  T.grid = function (fill) {
+    var g = [];
+    for (var r = 0; r < 6; r++) { var row = []; for (var c = 0; c < 6; c++) { row.push(fill); } g.push(row); }
+    return g;
+  };
+  T.setMap = function (g) { win.eval("map = " + JSON.stringify(g) + ";"); };
+  T.call = function (name) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (typeof win[name] !== "function") { throw new Fail("The function " + name + " was not found in game.js (check the spelling, and that it is written as function " + name + "(...) )."); }
+    return win[name].apply(win, args);
+  };
+  T.rec = function (name, ret) {
+    var calls = [];
+    win[name] = function () { calls.push(Array.prototype.slice.call(arguments)); return ret; };
+    return calls;
+  };
+  T.el = function (id) {
+    var e = doc.getElementById(id);
+    if (!e) { throw new Fail("The page has no element with the id " + id + ". Check index.html."); }
+    return e;
+  };
+  T.text = function (id) { return T.el(id).textContent; };
+  T.wait = wait;
+  return T;
+}
+
+/* ============================================================
+   The tests
+   ============================================================ */
+var STEPS = [];
+function step(n, title, tests) { STEPS.push({ n: n, title: title, tests: tests }); }
+function t(name, where, run) { return { name: name, where: where, run: run }; }
+
+step(1, "Set up the script", [
+  t("game.js starts with \"use strict\";", "Step 1, Task 2: the very first line of game.js", function (T) {
+    ok(/^(\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']use strict["']\s*;/.test(T.js), "The first statement in game.js must be \"use strict\"; (comments above it are fine).");
+  }),
+  t("The four constants exist with the right values", "Step 1, Task 2: GRID_SIZE, MAX_HEALTH, TRAP_DAMAGE, FATIGUE_EVERY", function (T) {
+    var want = { GRID_SIZE: 6, MAX_HEALTH: 100, TRAP_DAMAGE: 15, FATIGUE_EVERY: 5 };
+    Object.keys(want).forEach(function (k) {
+      ok(new RegExp("const\\s+" + k + "\\s*=").test(T.js), k + " must be created with const in game.js.");
+      eq(T.win.eval("typeof " + k + " === 'undefined' ? undefined : " + k), want[k], k);
+    });
+  }),
+  t("GAME_TITLE is a constant in an internal script in index.html", "Step 1, Task 1: index.html", function (T) {
+    var internal = /<script(?![^>]*\bsrc\b)[^>]*>([\s\S]*?)<\/script>/i.exec(T.html);
+    ok(internal && /const\s+GAME_TITLE\s*=/.test(internal[1]), "index.html needs an internal <script> block (no src) that creates the constant GAME_TITLE.");
+    eq(T.win.eval("typeof GAME_TITLE === 'undefined' ? undefined : GAME_TITLE"), "Treasure Hunter", "GAME_TITLE");
+  }),
+  t("startUp prints the message and fills the heading", "Step 1, Task 3: startUp", function (T) {
+    T.begin();
+    T.el("gameTitle").textContent = "x";
+    T.call("startUp");
+    ok(T.logs().indexOf("Game loaded: Treasure Hunter") !== -1, "The console line must be exactly: Game loaded: Treasure Hunter  (got: " + show(T.logs()) + ")");
+    eq(T.text("gameTitle"), "Treasure Hunter", "The heading with id gameTitle");
+  }),
+  t("window.onload runs startUp", "Step 1, Task 4: window.onload = startUp;", function (T) {
+    ok(T.win.onload === T.win.startUp, "window.onload must hold startUp (the name only, with no parentheses).");
+  })
+]);
+
+step(2, "Player stats, operators and data types", [
+  t("Shortcut operators in practiceBasics", "Step 2, Task 1: practiceBasics", function (T) {
+    T.begin(); T.call("practiceBasics");
+    var nums = [];
+    T.logs().forEach(function (l) { (l.match(/-?\d+(\.\d+)?/g) || []).forEach(function (x) { nums.push(Number(x)); }); });
+    var want = [10, 15, 12, 24, 6, 2, 3, 2], i = 0;
+    nums.forEach(function (x) { if (i < want.length && x === want[i]) { i++; } });
+    ok(i === want.length, "The numbers printed should include, in order: 10 15 12 24 6 2 3 2. Printed: " + show(T.logs().slice(0, 12)));
+  }),
+  t("typeof of five values", "Step 2, Task 2", function (T) {
+    T.begin(); T.call("practiceBasics");
+    ok(T.logs().indexOf("string number boolean object undefined") !== -1, "One console line must be: string number boolean object undefined");
+  }),
+  t("Text plus number, and Number(...)", "Step 2, Task 3", function (T) {
+    T.begin(); T.call("practiceBasics");
+    ok(T.logs().indexOf("53 8") !== -1, "One console line must be: 53 8");
+  }),
+  t("parseInt, parseFloat and isNaN", "Step 2, Task 4", function (T) {
+    T.begin(); T.call("practiceBasics");
+    ok(T.logs().indexOf("42 3.75 NaN true") !== -1, "One console line must be: 42 3.75 NaN true");
+  }),
+  t("Quotes inside quotes", "Step 2, Task 5", function (T) {
+    T.begin(); T.call("practiceBasics");
+    ok(T.logs().indexOf('She said "go" and left') !== -1, 'A console line must be exactly: She said "go" and left');
+    ok(T.logs().indexOf("It's a trap") !== -1, "A console line must be exactly: It's a trap");
+  }),
+  t("renderStats fills the five spots (random values)", "Step 2, Task 6: renderStats", function (T) {
+    for (var k = 0; k < 8; k++) {
+      var name = rname(), health = ri(1, 100), gold = ri(0, 60000), steps = k === 0 ? 0 : ri(1, 60);
+      T.call("renderStats", name, health, gold, steps);
+      var ctx = "renderStats(" + show(name) + ", " + health + ", " + gold + ", " + steps + ") ";
+      eq(T.text("statName"), name, ctx + "statName");
+      eq(T.text("statHealth"), health + " / 100 (" + (health / 100 * 100).toFixed(1) + "%)", ctx + "statHealth");
+      eq(T.text("statGold"), gold.toLocaleString("en-US"), ctx + "statGold");
+      eq(T.text("statSteps"), String(steps), ctx + "statSteps");
+      eq(T.text("statGoldPerStep"), steps > 0 ? (gold / steps).toPrecision(3) : "0", ctx + "statGoldPerStep");
+    }
+  })
+]);
+
+step(3, "The start form", [
+  t("Event attributes are in index.html", "Step 3, Task 1: index.html", function (T) {
+    var d = new DOMParser().parseFromString(T.html, "text/html");
+    function attr(sel, a) { var e = d.querySelector(sel); return e ? (e.getAttribute(a) || "") : null; }
+    ok((attr("#startForm", "onsubmit") || "").indexOf("handleStart") !== -1, "The <form> needs onsubmit=\"handleStart(event)\".");
+    ["#playerName", "#bonusGold"].forEach(function (s) {
+      ok((attr(s, "onfocus") || "").indexOf("highlightField") !== -1, s + " needs onfocus=\"highlightField(this)\".");
+      ok((attr(s, "onblur") || "").indexOf("unhighlightField") !== -1, s + " needs onblur=\"unhighlightField(this)\".");
+    });
+    ok((attr("#playerName", "onkeyup") || "").indexOf("countName") !== -1, "#playerName needs onkeyup=\"countName()\".");
+    ok((attr("#playerClass", "onchange") || "").indexOf("showClassInfo") !== -1, "The class dropdown needs onchange=\"showClassInfo()\".");
+  }),
+  t("highlightField and unhighlightField", "Step 3, Task 2", function (T) {
+    var box = T.el("playerName");
+    box.style.backgroundColor = "";
+    T.call("highlightField", box);
+    eq(box.style.backgroundColor, "rgb(255, 247, 214)", "After highlightField the background color");
+    T.call("unhighlightField", box);
+    eq(box.style.backgroundColor, "", "After unhighlightField the background color");
+  }),
+  t("countName shows the length", "Step 3, Task 3", function (T) {
+    var box = T.el("playerName");
+    for (var k = 0; k < 6; k++) {
+      var n = ri(0, 12), s = "abcdefghijkl".slice(0, n);
+      box.value = s; T.call("countName");
+      eq(T.text("nameCount"), n + " / 12", "With " + n + " characters typed");
+    }
+    box.value = "";
+  }),
+  t("showClassInfo shows the description", "Step 3, Task 4", function (T) {
+    var sel = T.el("playerClass");
+    ["warrior", "rogue", "mage"].forEach(function (c) {
+      sel.value = c; T.call("showClassInfo");
+      eq(T.text("classInfo"), T.get("CLASSES." + c + ".description"), "classInfo for " + c);
+    });
+  }),
+  t("validateStart: the four checks, in order", "Step 3, Task 5: validateStart", function (T) {
+    function v(n, b) { return T.call("validateStart", n, b); }
+    for (var k = 0; k < 5; k++) {
+      eq(v(" ".repeat(ri(0, 4)), String(ri(0, 100))), "Name cannot be blank.", "blank name");
+      var adm = pick(["admin", "ADMIN", "Admin", "aDmIn", "  admin ", " ADMIN"]);
+      eq(v(adm, String(ri(0, 100))), 'The name "admin" is reserved.', "name " + show(adm));
+      eq(v(rname(), pick(["abc", "x1", "", "ten"])), "Bonus gold must be a number.", "bonus not a number");
+      eq(v(rname(), String(ri(101, 900))), "Bonus gold must be between 0 and 100.", "bonus above 100");
+      eq(v(rname(), String(-ri(1, 90))), "Bonus gold must be between 0 and 100.", "bonus below 0");
+      eq(v("Kit", "101"), "Bonus gold must be between 0 and 100.", "bonus 101");
+      eq(v("Kit", "-1"), "Bonus gold must be between 0 and 100.", "bonus -1");
+      eq(v(rname(), String(ri(0, 100))), "", "a valid name and bonus");
+    }
+    eq(v("", "abc"), "Name cannot be blank.", "blank name AND bad bonus (the name is checked first)");
+    eq(v("admin", "abc"), 'The name "admin" is reserved.', "admin AND bad bonus (the admin check comes first)");
+    eq(v("Kit", "0"), "", "bonus 0 is allowed");
+    eq(v("Kit", "100"), "", "bonus 100 is allowed");
+  }),
+  t("handleStart reads the form and starts the game", "Step 3, Task 6: handleStart", function (T) {
+    T.begin();
+    var calls = T.rec("startGame");
+    var form = T.el("startForm"), nm = T.el("playerName"), cl = T.el("playerClass"), bo = T.el("bonusGold"), err = T.el("formError");
+    function submit() { return form.dispatchEvent(new T.win.Event("submit", { cancelable: true, bubbles: true })); }
+
+    nm.value = "   "; cl.value = "rogue"; bo.value = "10"; err.textContent = "";
+    T.win.__logs.length = 0;
+    var notPrevented = submit();
+    ok(notPrevented === false, "handleStart must call event.preventDefault() so the page does not reload.");
+    eq(err.textContent, "Name cannot be blank.", "formError for a blank name");
+    eq(calls.length, 0, "startGame calls after a bad form");
+    ok(T.logs().indexOf("Start form processed") !== -1, "Start form processed must be logged even when the form is invalid (that is what finally is for).");
+
+    var nme = rname(), cls = pick(["warrior", "rogue", "mage"]), bonus = ri(0, 100);
+    nm.value = "  " + nme + "  "; cl.value = cls; bo.value = String(bonus);
+    T.win.__logs.length = 0;
+    submit();
+    eq(err.textContent, "", "formError for a good form");
+    eq(calls.length, 1, "startGame calls for a good form");
+    eq(calls[0][0], nme, "first argument of startGame (the trimmed name)");
+    eq(calls[0][1], cls, "second argument of startGame (the class)");
+    ok(calls[0][2] === bonus, "third argument of startGame must be the bonus as a NUMBER (got " + show(calls[0][2]) + ").");
+    eq(nm.value, nme, "the name box after submitting (it should now hold the trimmed name)");
+    ok(T.logs().indexOf("Start form processed") !== -1, "Start form processed must be logged for a good form too.");
+
+    T.win.startGame = function () { throw new Error("boom"); };
+    nm.value = "Kit"; bo.value = "5";
+    submit();
+    ok(/^Something went wrong: /.test(err.textContent), "If something throws, the catch block must show: Something went wrong: + the error message (got " + show(err.textContent) + ").");
+    ok(err.textContent.indexOf("boom") !== -1, "The catch block must include err.message in the text.");
+    nm.value = ""; err.textContent = "";
+  })
+]);
+
+step(4, "The player object and the Date object", [
+  t("createPlayer returns an object with the right properties", "Step 4, Task 1: createPlayer", function (T) {
+    ["warrior", "rogue", "mage"].forEach(function (c) {
+      var nme = rname(), bonus = ri(0, 100);
+      var p = T.call("createPlayer", nme, c, bonus);
+      ok(p && typeof p === "object", "createPlayer must return an object (use return { ... }).");
+      eq(p.name, nme, "name"); eq(p.className, c, "className");
+      eq(p.health, T.get("CLASSES." + c + ".health"), "health for " + c);
+      eq(p.attack, T.get("CLASSES." + c + ".attack"), "attack for " + c);
+      eq(p.gold, bonus, "gold"); eq(p.steps, 0, "steps"); eq(p.row, 0, "row"); eq(p.col, 0, "col");
+      ok(Array.isArray(p.inventory) && p.inventory.length === 0, "inventory must be an empty array [].");
+      ok(Object.prototype.toString.call(p.startTime) === "[object Date]", "startTime must be a Date (new Date()).");
+      ok(Math.abs(new Date() - p.startTime) < 5000, "startTime must be the current date and time.");
+    });
+    var a = T.call("createPlayer", "A", "mage", 0), b = T.call("createPlayer", "B", "mage", 0);
+    a.inventory.push("Rope");
+    eq(b.inventory.length, 0, "A second player's inventory (each player needs its own array)");
+  }),
+  t("takeDamage, heal, addGold, isAlive", "Step 4, Task 2: the four methods", function (T) {
+    ["takeDamage", "heal", "addGold", "isAlive"].forEach(function (m) {
+      ok(typeof T.call("createPlayer", "A", "warrior", 0)[m] === "function", "The player object needs a method named " + m + ".");
+    });
+    for (var k = 0; k < 6; k++) {
+      var p = T.call("createPlayer", "A", pick(["warrior", "rogue", "mage"]), 0);
+      var h = p.health, d = ri(1, h - 1);
+      p.takeDamage(d); eq(p.health, h - d, "health after takeDamage(" + d + ")");
+      ok(p.isAlive() === true, "isAlive() with health above 0 must be true.");
+      p.takeDamage(ri(500, 900)); eq(p.health, 0, "health after huge damage (never below 0)");
+      ok(p.isAlive() === false, "isAlive() with health 0 must be false.");
+      p.heal(ri(1, 30)); ok(p.health > 0 && p.health <= 100, "heal should raise health from 0.");
+      p.heal(1000); eq(p.health, 100, "health after a huge heal (never above MAX_HEALTH)");
+      var g = ri(1, 80); p.addGold(g); eq(p.gold, g, "gold after addGold(" + g + ")");
+    }
+  }),
+  t("getStartLabel gives M/D/YYYY H:MM", "Step 4, Task 3: getStartLabel", function (T) {
+    var p = T.call("createPlayer", "A", "mage", 0);
+    for (var k = 0; k < 8; k++) {
+      var y = ri(2020, 2031), mo = ri(0, 11), d = ri(1, 28), h = ri(0, 23), mi = k < 3 ? ri(0, 9) : ri(0, 59);
+      T.win.__d = null;
+      p.startTime = T.win.eval("new Date(" + y + "," + mo + "," + d + "," + h + "," + mi + ")");
+      eq(p.getStartLabel(), (mo + 1) + "/" + d + "/" + y + " " + h + ":" + String(mi).padStart(2, "0"), "getStartLabel()");
+    }
+  }),
+  t("getElapsedSeconds counts whole seconds", "Step 4, Task 4: getElapsedSeconds", function (T) {
+    var p = T.call("createPlayer", "A", "mage", 0);
+    for (var k = 0; k < 4; k++) {
+      var n = ri(3, 400);
+      p.startTime = T.win.eval("new Date(Date.now() - " + n * 1000 + ")");
+      var got = p.getElapsedSeconds();
+      ok(Number.isInteger(got) && got >= n && got <= n + 1, "A game started " + n + " seconds ago must give " + n + " (got " + show(got) + "). Subtract the dates, divide by 1000, and use Math.round.");
+    }
+  })
+]);
+
+step(5, "The map: an array of arrays", [
+  t("practiceLoops prints three results", "Step 5, Tasks 1 to 3: practiceLoops", function (T) {
+    T.begin(); T.call("practiceLoops");
+    var L = T.logs();
+    ok(L.indexOf("10 9 8 7 6 5 4 3 2 1") !== -1, "One console line must be: 10 9 8 7 6 5 4 3 2 1  (printed: " + show(L) + ")");
+    ok(L.indexOf("110") !== -1, "One console line must be: 110");
+    ok(L.indexOf("[100, 75, 50, 25]") !== -1, "One console line must show the array [100, 75, 50, 25].");
+  }),
+  t("randomInt gives whole numbers from 0 to max - 1", "Step 5, Task 4: randomInt", function (T) {
+    T.begin();
+    for (var k = 0; k < 6; k++) {
+      var max = ri(2, 12);
+      T.rng(function () { return 0; }); eq(T.call("randomInt", max), 0, "randomInt(" + max + ") when Math.random gives 0");
+      T.rng(function () { return 0.9999999; }); eq(T.call("randomInt", max), max - 1, "randomInt(" + max + ") when Math.random is just under 1");
+      T.rng(function () { return 0.5; }); eq(T.call("randomInt", max), Math.floor(max / 2), "randomInt(" + max + ") when Math.random gives 0.5");
+    }
+    T.begin();
+  }),
+  t("buildMap makes a 6 x 6 array of arrays with the right tiles", "Step 5, Tasks 5 to 7: buildMap", function (T) {
+    for (var k = 0; k < 15; k++) {
+      T.begin();
+      var m = T.call("buildMap");
+      ok(Array.isArray(m) && m.length === 6, "buildMap must return an array with 6 rows.");
+      var counts = {};
+      m.forEach(function (row, r) {
+        ok(Array.isArray(row) && row.length === 6, "Row " + r + " must be an array with 6 tiles.");
+        row.forEach(function (x) { counts[x] = (counts[x] || 0) + 1; });
+      });
+      ok(m[0] !== m[1], "Each row must be its own array (create a new row array on every pass of the outer loop).");
+      eq(m[0][0], "empty", "The starting tile (row 0, column 0)");
+      eq(counts.treasure, 1, "number of treasure tiles"); eq(counts.key, 1, "number of key tiles");
+      eq(counts.trap, 6, "number of trap tiles"); eq(counts.loot, 8, "number of loot tiles");
+      eq(counts.enemy, 2, "number of enemy tiles"); eq(counts.empty, 18, "number of empty tiles");
+      var tr = T.get("[treasureRow, treasureCol]"), ky = T.get("[keyRow, keyCol]");
+      eq(m[tr[0]][tr[1]], "treasure", "The tile at treasureRow, treasureCol");
+      eq(m[ky[0]][ky[1]], "key", "The tile at keyRow, keyCol");
+    }
+  }),
+  t("placeTiles only uses empty tiles, never the start", "Step 5, Task 6: placeTiles", function (T) {
+    for (var k = 0; k < 10; k++) {
+      T.begin();
+      var g = T.grid("empty");
+      var pre = ri(0, 5);
+      for (var i = 0; i < pre; i++) { g[ri(1, 5)][ri(0, 5)] = "loot"; }
+      var before = JSON.stringify(g).split('"loot"').length - 1;
+      var n = ri(1, 8);
+      var type = pick(["trap", "enemy", "key", "treasure"]);
+      T.win.__g = null;
+      T.win.eval("window.__g = " + JSON.stringify(g) + ";");
+      T.win.placeTiles(T.win.__g, type, n);
+      var res = JSON.parse(T.win.eval("JSON.stringify(window.__g)"));
+      var flat = [].concat.apply([], res);
+      eq(flat.filter(function (x) { return x === type; }).length, n, "number of " + type + " tiles placed");
+      eq(flat.filter(function (x) { return x === "loot"; }).length, before, "existing loot tiles (they must not be overwritten)");
+      eq(res[0][0], "empty", "The starting tile");
+      if (type === "treasure") { var p = T.get("[treasureRow, treasureCol]"); eq(res[p[0]][p[1]], "treasure", "treasureRow/treasureCol"); }
+      if (type === "key") { var q = T.get("[keyRow, keyCol]"); eq(res[q[0]][q[1]], "key", "keyRow/keyCol"); }
+    }
+  })
+]);
+
+step(6, "Drawing the grid with the DOM", [
+  t("The game screen starts hidden", "Step 6, Task 1: index.html", function (T) {
+    var d = new DOMParser().parseFromString(T.html, "text/html");
+    var m = d.getElementById("gameArea");
+    ok(m && m.classList.contains("hidden"), "The tag <main id=\"gameArea\"> needs class=\"hidden\".");
+  }),
+  t("addLog adds a line and shows the newest event", "Step 6, Task 2: addLog", function (T) {
+    T.begin();
+    T.call("addLog", "Hello one"); T.call("addLog", "Hello two");
+    var ps = T.logTexts();
+    eq(ps, ["Hello one", "Hello two"], "The <p> lines inside the log box");
+    eq(T.text("lastEvent"), "Hello two", "The element lastEvent");
+    eq(T.doc.querySelectorAll("#log p").length, 2, "number of <p> elements in the log");
+  }),
+  t("setBanner uses innerHTML with a bold name", "Step 6, Task 3: setBanner", function (T) {
+    var nme = rname(), cls = pick(["warrior", "rogue", "mage"]);
+    T.call("setBanner", nme, cls);
+    var b = T.el("banner"), s = b.querySelector("strong");
+    ok(s && s.textContent === nme, "The name must be wrapped in a <strong> tag (set .innerHTML, not .textContent).");
+    eq(b.textContent.replace(/\s+/g, " ").trim(), "Exploring as " + nme + " the " + cls, "banner text");
+  }),
+  t("renderGrid draws 36 cells with the right text and classes", "Step 6, Tasks 4 and 5: renderGrid", function (T) {
+    T.begin();
+    var types = ["empty", "trap", "loot", "enemy", "key", "treasure"], g = [], vis = ["0,0"];
+    for (var r = 0; r < 6; r++) { g.push([]); for (var c = 0; c < 6; c++) { g[r].push(pick(types)); } }
+    var pr = ri(0, 5), pc = ri(0, 5);
+    for (var i = 0; i < 12; i++) { vis.push(ri(0, 5) + "," + ri(0, 5)); }
+    vis.push(pr + "," + pc);
+    T.setMap(g); T.set("visited", vis); T.setPlayer({ row: pr, col: pc });
+    T.call("renderGrid"); T.call("renderGrid");
+    var cells = T.doc.querySelectorAll("#grid .cell");
+    eq(cells.length, 36, "number of cells (calling renderGrid twice must not add more: clear the grid first)");
+    var sym = { empty: "·", trap: "X", loot: "$", enemy: "E", key: "K", treasure: "T" };
+    for (var k = 0; k < 36; k++) {
+      var rr = Math.floor(k / 6), cc = k % 6, cell = cells[k], where = "The cell at row " + rr + ", column " + cc + " ";
+      eq(cell.getAttribute("data-row"), String(rr), where + "data-row");
+      eq(cell.getAttribute("data-col"), String(cc), where + "data-col");
+      if (rr === pr && cc === pc) {
+        eq(cell.textContent, "P", where + "(the player) text"); ok(cell.classList.contains("player"), where + "needs the class player.");
+      } else if (vis.indexOf(rr + "," + cc) !== -1) {
+        eq(cell.textContent, sym[g[rr][cc]], where + "(visited) text");
+        ok(cell.classList.contains("revealed") && cell.classList.contains(g[rr][cc]), where + "(visited) needs the classes revealed and " + g[rr][cc] + ".");
+      } else {
+        eq(cell.textContent, "?", where + "(not visited yet) text");
+        ok(!cell.classList.contains("revealed") && !cell.classList.contains("player"), where + "(not visited) must not be revealed.");
+      }
+    }
+    ok(/repeat\(\s*6\s*,\s*var\(--cell\)\s*\)/.test(T.el("grid").style.gridTemplateColumns), "The grid's gridTemplateColumns must be: repeat(6, var(--cell))  (got " + show(T.el("grid").style.gridTemplateColumns) + ")");
+    var line1 = T.logs().filter(function (l) { return /Cells drawn/.test(l); }).pop();
+    ok(line1 && /36/.test(line1), "The console must show: Cells drawn: 36  (got " + show(line1) + ")");
+    var line2 = T.logs().filter(function (l) { return /Div elements on page/.test(l); }).pop();
+    ok(line2 && line2.match(/\d+/) && Number(line2.match(/\d+/)[0]) === T.doc.getElementsByTagName("div").length, "The console must show: Div elements on page: and the real number of <div> elements (got " + show(line2) + ").");
+  }),
+  t("Hovering a cell shows its row and column", "Step 6, Task 6", function (T) {
+    T.begin();
+    T.setMap(T.grid("empty")); T.set("visited", ["0,0"]); T.setPlayer({});
+    T.call("renderGrid");
+    var cells = T.doc.querySelectorAll("#grid .cell");
+    for (var k = 0; k < 5; k++) {
+      var r = ri(0, 5), c = ri(0, 5), cell = cells[r * 6 + c];
+      ok(typeof cell.onmouseover === "function", "Each cell needs an onmouseover function.");
+      cell.dispatchEvent(new T.win.MouseEvent("mouseover"));
+      eq(T.text("hoverInfo"), "Row " + r + ", Column " + c, "hoverInfo after pointing at the cell");
+      ok(typeof cell.onmouseout === "function", "Each cell needs an onmouseout function.");
+      cell.dispatchEvent(new T.win.MouseEvent("mouseout"));
+      eq(T.text("hoverInfo"), "", "hoverInfo after moving away");
+    }
+  })
+]);
+
+function setupMove(T, row, col, vis) {
+  T.begin();
+  T.setMap(T.grid("empty")); T.set("visited", vis || [row + "," + col]); T.setPlayer({ row: row, col: col, steps: 0 });
+  T.set("gameOver", false);
+}
+
+step(7, "Movement and keyboard events", [
+  t("movePlayer moves one square and counts the step", "Step 7, Tasks 1 and 4: movePlayer", function (T) {
+    var dirs = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
+    Object.keys(dirs).forEach(function (d) {
+      var r = ri(1, 4), c = ri(1, 4);
+      setupMove(T, r, c);
+      var calls = T.rec("afterMove");
+      var res = T.call("movePlayer", d);
+      ok(res === true, "movePlayer(\"" + d + "\") must return true when the player moves (got " + show(res) + ").");
+      eq(T.get("[player.row, player.col]"), [r + dirs[d][0], c + dirs[d][1]], "new row and column after " + d);
+      eq(T.get("player.steps"), 1, "steps after one move");
+      eq(calls.length, 1, "calls of afterMove");
+    });
+  }),
+  t("movePlayer remembers visited squares and tells afterMove if it is new", "Step 7, Task 4: visited and isFirstVisit", function (T) {
+    setupMove(T, 2, 2, ["0,0", "2,2"]);
+    var calls = T.rec("afterMove");
+    T.call("movePlayer", "right");
+    eq(calls[0][0], true, "afterMove argument for a new square");
+    ok(T.get("visited").indexOf("2,3") !== -1, "The key \"2,3\" must be added to visited.");
+    T.call("movePlayer", "left");
+    eq(calls[1][0], false, "afterMove argument for a square that was visited before");
+    T.call("movePlayer", "right");
+    eq(T.get("visited").filter(function (x) { return x === "2,3"; }).length, 1, "number of times \"2,3\" is in visited (do not add repeats)");
+    eq(T.get("player.steps"), 3, "steps after three moves");
+  }),
+  t("Walls stop the player", "Step 7, Tasks 2 and 3", function (T) {
+    var cases = [["up", 0, ri(0, 5)], ["down", 5, ri(0, 5)], ["left", ri(0, 5), 0], ["right", ri(0, 5), 5]];
+    cases.forEach(function (x) {
+      setupMove(T, x[1], x[2]);
+      var calls = T.rec("afterMove");
+      var res = T.call("movePlayer", x[0]);
+      ok(res === false, "movePlayer(\"" + x[0] + "\") at the edge must return false (got " + show(res) + ").");
+      eq(T.get("[player.row, player.col]"), [x[1], x[2]], "position after walking into the " + x[0] + " wall");
+      eq(T.get("player.steps"), 0, "steps after hitting a wall");
+      ok(T.logTexts().join(" ").toLowerCase().indexOf("wall") !== -1, "The log must say: A wall blocks the way.");
+      eq(calls.length, 0, "calls of afterMove after hitting a wall");
+    });
+  }),
+  t("movePlayer does nothing without a game or after it ends", "Step 7, Task 1", function (T) {
+    setupMove(T, 2, 2);
+    T.set("gameOver", true);
+    ok(T.call("movePlayer", "up") === false, "movePlayer must return false when gameOver is true.");
+    eq(T.get("player.row"), 2, "row when gameOver is true");
+    T.set("gameOver", false);
+    ok(T.call("movePlayer", "sideways") === false, "movePlayer(\"sideways\") must return false (the default case).");
+    eq(T.get("[player.row, player.col, player.steps]"), [2, 2, 0], "position and steps after a bad direction");
+    T.setPlayer(null);
+    ok(T.call("movePlayer", "up") === false, "movePlayer must return false when player is null.");
+  }),
+  t("handleKey turns keys into directions", "Step 7, Task 5: handleKey", function (T) {
+    var map = { ArrowUp: "up", w: "up", ArrowDown: "down", s: "down", ArrowLeft: "left", a: "left", ArrowRight: "right", d: "right" };
+    Object.keys(map).forEach(function (key) {
+      T.begin();
+      var calls = T.rec("movePlayer"), prevented = 0;
+      T.call("handleKey", { key: key, preventDefault: function () { prevented++; } });
+      eq(calls.length, 1, "calls of movePlayer for the key " + key);
+      eq(calls[0][0], map[key], "direction for the key " + key);
+      eq(prevented, 1, "calls of event.preventDefault() for the key " + key);
+    });
+    ["x", "Enter", "q"].forEach(function (key) {
+      T.begin();
+      var calls = T.rec("movePlayer"), prevented = 0;
+      T.call("handleKey", { key: key, preventDefault: function () { prevented++; } });
+      eq(calls.length, 0, "calls of movePlayer for the unused key " + key);
+      eq(prevented, 0, "calls of preventDefault for the unused key " + key);
+    });
+  }),
+  t("The keydown listener is registered", "Step 7, Task 6: addEventListener", function (T) {
+    T.begin();
+    var calls = T.rec("movePlayer");
+    T.doc.dispatchEvent(new T.win.KeyboardEvent("keydown", { key: "ArrowLeft", cancelable: true, bubbles: true }));
+    eq(calls.length, 1, "calls of movePlayer after a real keydown event (use document.addEventListener(\"keydown\", handleKey))");
+    eq(calls[0][0], "left", "direction");
+  }),
+  t("afterMove redraws the board, stats and inventory", "Step 7, Task 7: the STEP 7 lines in afterMove", function (T) {
+    T.begin(); setupMove(T, 1, 1);
+    var a = T.rec("renderGrid"), b = T.rec("renderStats"), c = T.rec("renderInventory");
+    T.rec("resolveTile", ""); T.rec("updateHint");
+    T.call("afterMove", true);
+    eq(a.length, 1, "calls of renderGrid"); eq(b.length, 1, "calls of renderStats"); eq(c.length, 1, "calls of renderInventory");
+  })
+]);
+
+function itemSetup(T, inv, extra) {
+  T.begin(); T.setPlayer(Object.assign({ inventory: inv }, extra || {})); T.set("gameOver", false);
+}
+
+step(8, "Tile outcomes and the inventory", [
+  t("hasItem", "Step 8, Task 1", function (T) {
+    itemSetup(T, ["Gem", "Rope"]);
+    ok(T.call("hasItem", "Rope") === true, "hasItem(\"Rope\") with Gem and Rope in the pack must be true.");
+    ok(T.call("hasItem", "Key") === false, "hasItem(\"Key\") without a Key must be false.");
+    itemSetup(T, []);
+    ok(T.call("hasItem", "Rope") === false, "hasItem on an empty pack must be false.");
+  }),
+  t("addItem puts items in the right place and stops at 3", "Step 8, Task 2: addItem", function (T) {
+    itemSetup(T, []);
+    T.call("addItem", "Rope"); T.call("addItem", "Gem"); T.call("addItem", "Healing Herb");
+    eq(T.get("player.inventory"), ["Healing Herb", "Gem", "Rope"], "pack after adding Rope, Gem, Healing Herb (carried items go to the end, other items to the front)");
+    T.call("addItem", "Silver Pouch");
+    eq(T.get("player.inventory"), ["Healing Herb", "Gem", "Rope"], "pack after adding a 4th item");
+    var log = T.logTexts().join(" ");
+    ok(/pack is full/i.test(log) && log.indexOf("Silver Pouch") !== -1, "The log must say: The pack is full. Silver Pouch was left behind.");
+    itemSetup(T, []);
+    T.call("addItem", "Key"); T.call("addItem", "Gem");
+    eq(T.get("player.inventory"), ["Gem", "Key"], "pack after adding Key then Gem");
+  }),
+  t("useFirstItem", "Step 8, Task 3: useFirstItem", function (T) {
+    itemSetup(T, []); T.rec("renderStats"); T.rec("renderInventory");
+    T.call("useFirstItem");
+    ok(/nothing to use/i.test(T.logTexts().join(" ")), "With an empty pack the log must say: Nothing to use.");
+
+    var h = ri(10, 70);
+    itemSetup(T, ["Healing Herb", "Rope"], { health: h });
+    var rs = T.rec("renderStats"), ri2 = T.rec("renderInventory");
+    T.call("useFirstItem");
+    eq(T.get("player.health"), h + 20, "health after using a Healing Herb"); eq(T.get("player.inventory"), ["Rope"], "pack after using the herb");
+    ok(rs.length >= 1 && ri2.length >= 1, "useFirstItem must call renderStats(...) and renderInventory() at the end.");
+    itemSetup(T, ["Healing Herb"], { health: 95 }); T.call("useFirstItem");
+    eq(T.get("player.health"), 100, "health after using a herb near the top (never above 100)");
+
+    var g = ri(0, 50);
+    itemSetup(T, ["Gem", "Key"], { gold: g }); T.call("useFirstItem");
+    eq(T.get("player.gold"), g + 25, "gold after using a Gem"); eq(T.get("player.inventory"), ["Key"], "pack after using the Gem");
+    itemSetup(T, ["Silver Pouch"], { gold: g }); T.call("useFirstItem");
+    eq(T.get("player.gold"), g + 15, "gold after using a Silver Pouch");
+
+    ["Rope", "Key"].forEach(function (it) {
+      itemSetup(T, [it, "Gem"]); T.call("useFirstItem");
+      eq(T.get("player.inventory"), [it, "Gem"], "pack when the first item is a " + it + " (it must stay)");
+      ok(/cannot be used up/i.test(T.logTexts().join(" ")), "The log must say: " + it + " cannot be used up. It works while carried.");
+    });
+    itemSetup(T, ["Gem"]); T.set("gameOver", true); T.call("useFirstItem");
+    eq(T.get("player.inventory"), ["Gem"], "pack when the game is over");
+  }),
+  t("dropLastItem", "Step 8, Task 4: dropLastItem", function (T) {
+    itemSetup(T, []); T.call("dropLastItem");
+    ok(/nothing to drop/i.test(T.logTexts().join(" ")), "With an empty pack the log must say: Nothing to drop.");
+    itemSetup(T, ["Gem", "Rope"]); var rc = T.rec("renderInventory"); T.call("dropLastItem");
+    eq(T.get("player.inventory"), ["Gem"], "pack after dropping the last item");
+    ok(T.logTexts().join(" ").indexOf("Rope dropped") !== -1, "The log must say: Rope dropped.");
+    ok(rc.length >= 1, "dropLastItem must call renderInventory().");
+    itemSetup(T, ["Gem", "Key"]); T.call("dropLastItem");
+    eq(T.get("player.inventory"), ["Gem", "Key"], "pack when the last item is the Key (it can never be dropped)");
+    ok(/cannot be dropped/i.test(T.logTexts().join(" ")), "The log must say the Key cannot be dropped.");
+  }),
+  t("sortInventory", "Step 8, Task 5: sortInventory", function (T) {
+    var all = ["Gem", "Rope", "Healing Herb", "Silver Pouch", "Key"];
+    for (var k = 0; k < 4; k++) {
+      var inv = all.slice().sort(function () { return Math.random() - 0.5; }).slice(0, 3);
+      itemSetup(T, inv); var rc = T.rec("renderInventory"); T.call("sortInventory");
+      eq(T.get("player.inventory"), inv.slice().sort(), "pack after sorting " + show(inv));
+      ok(rc.length >= 1, "sortInventory must call renderInventory().");
+    }
+  }),
+  t("resolveTile: traps", "Step 8, Task 5: the trap row", function (T) {
+    for (var k = 0; k < 4; k++) {
+      var r = ri(1, 5), c = ri(1, 5), g = T.grid("empty"); g[r][c] = "trap";
+      var hp = ri(40, 100);
+      T.begin(); T.setMap(g); T.setPlayer({ row: r, col: c, steps: 1, health: hp });
+      var res = T.call("resolveTile", true);
+      eq(T.get("player.health"), hp - 15, "health after a first-visit trap");
+      ok(/Trap! -15 health/.test(T.logTexts().join(" ")), "The log must say: Trap! -15 health.");
+      eq(res, "", "resolveTile result for a survived trap");
+      T.setPlayer({ row: r, col: c, steps: 1, health: hp, inventory: ["Rope"] });
+      T.call("resolveTile", true);
+      eq(T.get("player.health"), hp - 8, "health after a trap when carrying a Rope (half of 15, rounded up)");
+      T.setPlayer({ row: r, col: c, steps: 1, health: hp });
+      T.call("resolveTile", false);
+      eq(T.get("player.health"), hp, "health when stepping on a trap that was visited before");
+      T.setPlayer({ row: r, col: c, steps: 1, health: 10 });
+      eq(T.call("resolveTile", true), "lost", "resolveTile result when the trap kills the player");
+    }
+  }),
+  t("resolveTile: loot", "Step 8, Task 5: the loot row", function (T) {
+    var loot = T.get("LOOT_ITEMS");
+    for (var k = 0; k < 12; k++) {
+      var r = ri(1, 5), c = ri(1, 5), g = T.grid("empty"); g[r][c] = "loot";
+      T.begin(); T.setMap(g); T.setPlayer({ row: r, col: c, steps: 1, gold: 5 });
+      T.call("resolveTile", true);
+      var gained = T.get("player.gold") - 5;
+      ok(gained >= 10 && gained <= 50 && gained % 10 === 0, "Loot gold must be 10, 20, 30, 40 or 50 (got " + gained + ").");
+      var inv = T.get("player.inventory");
+      eq(inv.length, 1, "number of items in the pack after loot");
+      ok(loot.indexOf(inv[0]) !== -1, "The item must come from LOOT_ITEMS (got " + show(inv[0]) + ").");
+      ok(T.logTexts().join(" ").indexOf("Loot! +" + gained + " gold and " + inv[0]) !== -1, "The log must say: Loot! +" + gained + " gold and " + inv[0] + ".");
+      eq(T.get("map[" + r + "][" + c + "]"), "empty", "The loot tile afterward");
+    }
+  }),
+  t("resolveTile: goblins, the Key and the chest", "Step 8, Task 5: the enemy, key and treasure rows", function (T) {
+    var r = ri(1, 5), c = ri(1, 5), g = T.grid("empty"); g[r][c] = "enemy";
+    T.begin(); T.setMap(g); T.setPlayer({ row: r, col: c, steps: 1 });
+    var f = T.rec("startFight"); T.call("resolveTile", true);
+    eq(f.length, 1, "calls of startFight on an enemy tile");
+
+    g = T.grid("empty"); g[r][c] = "key";
+    T.begin(); T.setMap(g); T.setPlayer({ row: r, col: c, steps: 1, inventory: ["Gem"] }); T.set("bestDistance", 2);
+    T.call("resolveTile", true);
+    eq(T.get("player.inventory"), ["Gem", "Key"], "pack after stepping on the key tile");
+    eq(T.get("map[" + r + "][" + c + "]"), "empty", "The key tile afterward");
+    ok(/Key found/.test(T.logTexts().join(" ")), "The log must say: Key found! It opens the treasure chest.");
+    ok(T.win.eval("bestDistance === Infinity"), "bestDistance must be set to Infinity when the Key is picked up.");
+    T.begin(); T.setMap(g); T.setPlayer({ row: r, col: c, steps: 1, inventory: ["Gem", "Silver Pouch", "Rope"] });
+    T.call("resolveTile", true);
+    eq(T.get("player.inventory"), ["Gem", "Silver Pouch", "Key"], "pack when the Key is found and the pack is full (the last item is dropped to make room)");
+    ok(/dropped to make room/i.test(T.logTexts().join(" ")), "The log must say which item was dropped to make room for the Key.");
+
+    g = T.grid("empty"); g[r][c] = "treasure";
+    T.begin(); T.setMap(g); T.setPlayer({ row: r, col: c, steps: 1, inventory: ["Gem"] });
+    var res = T.call("resolveTile", true);
+    ok(res !== "won", "Without the Key resolveTile must NOT return \"won\" (got " + show(res) + ").");
+    ok(/locked/i.test(T.logTexts().join(" ")), "The log must say: The treasure chest is locked. Find the Key (K).");
+    T.begin(); T.setMap(g); T.setPlayer({ row: r, col: c, steps: 1, inventory: ["Key"] });
+    eq(T.call("resolveTile", true), "won", "resolveTile result on the chest while carrying the Key");
+    ok(/open/i.test(T.logTexts().join(" ")), "The log must say: The Key turns. The treasure chest is open!");
+  }),
+  t("resolveTile: fatigue and the result", "Step 8, Task 6", function (T) {
+    var g = T.grid("empty");
+    [5, 10, 15, 25].forEach(function (s) {
+      T.begin(); T.setMap(g); T.setPlayer({ row: 1, col: 1, steps: s, health: 50 });
+      eq(T.call("resolveTile", true), "", "result at step " + s);
+      eq(T.get("player.health"), 49, "health at step " + s + " (fatigue)");
+      ok(/Fatigue: -1 health/.test(T.logTexts().join(" ")), "The log must say: Fatigue: -1 health.");
+    });
+    [1, 2, 3, 4, 6, 7, 11].forEach(function (s) {
+      T.begin(); T.setMap(g); T.setPlayer({ row: 1, col: 1, steps: s, health: 50 });
+      T.call("resolveTile", true);
+      eq(T.get("player.health"), 50, "health at step " + s + " (no fatigue)");
+    });
+  }),
+  t("afterMove calls resolveTile", "Step 8, Task 7: the STEP 8 line in afterMove", function (T) {
+    T.begin(); setupMove(T, 1, 1);
+    ["renderGrid", "renderStats", "renderInventory", "updateHint"].forEach(function (n) { T.rec(n); });
+    var calls = T.rec("resolveTile", ""), isFirst = ri(0, 1) === 1;
+    T.call("afterMove", isFirst);
+    eq(calls.length, 1, "calls of resolveTile");
+    eq(calls[0][0], isFirst, "argument passed to resolveTile");
+  })
+]);
+
+step(9, "The hot / cold hint", [
+  t("updateHint: target, word and numbers", "Step 9, Tasks 1 to 6: updateHint", function (T) {
+    function expected(pr, pc, tr, tc) {
+      var rd = pr - tr, cd = pc - tc, dist = Math.sqrt(rd * rd + cd * cd), moves = Math.abs(rd) + Math.abs(cd);
+      var word = dist <= 1.5 ? "Burning hot" : dist <= 3 ? "Warm" : dist <= 4.5 ? "Cool" : "Cold";
+      return { dist: dist, text: word + ": about " + Math.ceil(dist) + " tiles away (" + moves + " moves, straight line " + (Math.round(dist * 10) / 10) + ")" };
+    }
+    var fixed = [[0, 0, 4, 2], [0, 0, 0, 0], [1, 1, 0, 0], [2, 2, 2, 5], [0, 0, 5, 5], [3, 3, 3, 0], [0, 0, 2, 2], [1, 0, 0, 3]];
+    for (var k = 0; k < 14; k++) {
+      var f = fixed[k] || [ri(0, 5), ri(0, 5), ri(0, 5), ri(0, 5)];
+      var withKey = k % 2 === 1;
+      var kr = ri(0, 5), kc = ri(0, 5);
+      T.begin();
+      T.set("treasureRow", f[2]); T.set("treasureCol", f[3]); T.set("keyRow", kr); T.set("keyCol", kc);
+      T.set("bestDistance", null); T.win.eval("bestDistance = Infinity;");
+      T.setPlayer({ row: f[0], col: f[1], inventory: withKey ? ["Key"] : [] });
+      var tgt = withKey ? [f[2], f[3]] : [kr, kc];
+      var e = expected(f[0], f[1], tgt[0], tgt[1]);
+      T.call("updateHint");
+      var ctx = "player (" + f[0] + "," + f[1] + "), target (" + tgt[0] + "," + tgt[1] + "), " + (withKey ? "with" : "without") + " the Key: ";
+      eq(T.text("hint"), e.text, ctx + "the hint line");
+      eq(T.text("hintTarget"), "The hint points to " + (withKey ? "the treasure chest." : "the Key."), ctx + "the hintTarget line");
+      eq(T.text("bestDistance"), "Closest approach so far: " + (Math.round(e.dist * 10) / 10), ctx + "bestDistance line");
+    }
+    T.begin(); T.set("treasureRow", 5); T.set("treasureCol", 5); T.win.eval("bestDistance = Infinity;");
+    T.setPlayer({ row: 5, col: 0, inventory: ["Key"] }); T.call("updateHint");
+    T.setPlayer({ row: 5, col: 3, inventory: ["Key"] }); T.call("updateHint");
+    T.setPlayer({ row: 0, col: 0, inventory: ["Key"] }); T.call("updateHint");
+    eq(T.text("bestDistance"), "Closest approach so far: 2", "Closest approach after moving closer and then far away (it must keep the smallest value)");
+  }),
+  t("afterMove calls updateHint", "Step 9, Task 6: the STEP 9 line in afterMove", function (T) {
+    T.begin(); setupMove(T, 1, 1);
+    ["renderGrid", "renderStats", "renderInventory", "resolveTile"].forEach(function (n) { T.rec(n, ""); });
+    var calls = T.rec("updateHint");
+    T.call("afterMove", true);
+    eq(calls.length, 1, "calls of updateHint");
+  })
+]);
+
+function fightSetup(T, o) {
+  T.begin();
+  var g = T.grid("empty"); g[2][2] = "enemy";
+  T.setMap(g); T.setPlayer(Object.assign({ row: 2, col: 2, steps: 1, attack: 12, gold: 7 }, o || {}));
+}
+
+step(10, "The fight loop", [
+  t("startFight announces the goblin and lists its properties", "Step 10, Tasks 1 and 2", function (T) {
+    fightSetup(T);
+    T.rng(function (i) { return i % 2 === 0 ? 0.99 : 0; });
+    T.call("startFight");
+    var log = T.logTexts();
+    ok(log[0] === "A Goblin attacks!", "The first log line must be exactly: A Goblin attacks!  (got " + show(log[0]) + ")");
+    var all = log.join("\n");
+    ["name: Goblin", "health: 30", "attack: 8"].forEach(function (s) { ok(all.indexOf(s) !== -1, "The log must contain a line with: " + s + " (use a for...in loop over the enemy object)."); });
+  }),
+  t("The player wins: 20 gold and the tile is cleared", "Step 10, Tasks 3 to 5", function (T) {
+    var atk = pick([9, 12, 15]);
+    fightSetup(T, { attack: atk, health: 100 });
+    T.rng(function (i) { return i % 2 === 0 ? 0.99 : 0; });
+    T.call("startFight");
+    eq(T.get("player.gold"), 27, "gold after winning (+20)");
+    eq(T.get("player.health"), 100, "health when the goblin never hits");
+    eq(T.get("map[2][2]"), "empty", "The enemy tile after winning");
+    var log = T.logTexts().join("\n");
+    ok(/defeated/i.test(log), "The log must say the goblin is defeated.");
+    var rounds = Math.ceil(30 / atk);
+    eq(T.logTexts().filter(function (l) { return /^Round \d+/.test(l); }).length, rounds, "number of Round lines for attack " + atk + " (the loop must stop as soon as the goblin's health is 0 or less)");
+  }),
+  t("The goblin wins: the player is dead", "Step 10, Tasks 3 to 5", function (T) {
+    fightSetup(T, { health: 100 });
+    T.rng(function (i) { return i % 2 === 0 ? 0 : 0.99; });
+    T.call("startFight");
+    eq(T.get("player.health"), 0, "health after the goblin wins");
+    eq(T.get("player.gold"), 7, "gold after losing (no reward)");
+    eq(T.get("map[2][2]"), "enemy", "The enemy tile after losing");
+    ok(/goblin wins/i.test(T.logTexts().join("\n")), "The log must say: The goblin wins this fight.");
+    eq(T.logTexts().filter(function (l) { return /^Round \d+/.test(l); }).length, 13, "number of Round lines (13 hits of 8 are needed to bring 100 health to 0)");
+  }),
+  t("Equal rolls: both sides miss, with continue and break", "Step 10, Task 4", function (T) {
+    fightSetup(T, { health: 100 });
+    T.rng(function () { return 0.5; });
+    T.call("startFight");
+    var rounds = T.logTexts().filter(function (l) { return /both sides miss/i.test(l); });
+    ok(rounds.length >= 1, "When both rolls are equal the log must say: Round N: both sides miss.");
+    ok(rounds.length <= 30, "The fight must stop after round 30 (use break). It ran " + rounds.length + " rounds.");
+    eq(T.get("player.health"), 100, "health when every round is a tie");
+    eq(T.get("player.gold"), 7, "gold when the goblin runs off (no reward)");
+    ok(/runs off/i.test(T.logTexts().join("\n")), "After 30 rounds the log must say that the goblin runs off.");
+  }),
+  t("A mixed fight ends correctly", "Step 10, Tasks 3 to 5", function (T) {
+    for (var k = 0; k < 6; k++) {
+      fightSetup(T, { health: 100 });
+      T.call("startFight");
+      var hp = T.get("player.health"), gold = T.get("player.gold");
+      var log = T.logTexts().join("\n");
+      var won = /defeated/i.test(log), lost = /goblin wins/i.test(log), off = /runs off/i.test(log);
+      ok(won || lost || off, "A fight must end with one of: the goblin is defeated, the goblin wins, or the goblin runs off.");
+      if (won) { eq(gold, 27, "gold after a win"); eq(T.get("map[2][2]"), "empty", "tile after a win"); ok(hp > 0, "A winning player must be alive."); }
+      if (lost) { eq(hp, 0, "health after a loss"); }
+    }
+  })
+]);
+
+step(11, "Ending the game", [
+  t("applyScreenSize shows the sizes and sets the cell size", "Step 11, Task 1: applyScreenSize", function (T) {
+    var frame = T.win.frameElement, old = frame.style.width;
+    frame.style.width = "480px";
+    T.call("applyScreenSize");
+    eq(T.win.document.documentElement.style.getPropertyValue("--cell"), "40px", "--cell for a window narrower than 600");
+    var m = /Window\s+(\d+)\s*x\s*(\d+),\s*screen\s+(\d+)\s*x\s*(\d+)/.exec(T.text("screenInfo"));
+    ok(m, "screenInfo must read like: Window 1200 x 800, screen 1920 x 1080  (got " + show(T.text("screenInfo")) + ")");
+    eq([Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])], [T.win.innerWidth, T.win.innerHeight, T.win.screen.width, T.win.screen.height], "the four numbers in screenInfo");
+    frame.style.width = "900px";
+    T.call("applyScreenSize");
+    eq(T.win.document.documentElement.style.getPropertyValue("--cell"), "56px", "--cell for a window 600 or wider");
+    frame.style.width = old;
+    ok(T.win.onresize === T.win.applyScreenSize, "window.onresize must hold applyScreenSize.");
+  }),
+  t("renderScores lists the top three and the next daily challenge", "Step 11, Tasks 2 and 3: renderScores", function (T) {
+    function fill(n) {
+      var arr = [];
+      for (var i = 0; i < n; i++) {
+        arr.push({ initials: pick(["ABC", "ZED", "KIT", "JOE"]), score: 500 - i * 37, seconds: ri(5, 90), y: ri(2024, 2030), m: ri(0, 11), d: ri(1, 28) });
+      }
+      T.win.eval("scores.length = 0;");
+      arr.forEach(function (a) { T.win.eval("scores.push({initials:" + JSON.stringify(a.initials) + ",score:" + a.score + ",seconds:" + a.seconds + ",date:new Date(" + a.y + "," + a.m + "," + a.d + ")});"); });
+      return arr;
+    }
+    [0, 1, 3, 5].forEach(function (n) {
+      T.begin();
+      var arr = fill(n), shown = arr.slice(0, 3);
+      T.call("renderScores");
+      var items = Array.prototype.map.call(T.doc.querySelectorAll("#scores li"), function (li) { return li.textContent; });
+      eq(items.length, Math.min(3, n), "number of list items with " + n + " scores");
+      shown.forEach(function (a, i) {
+        var us = (a.m + 1) + "/" + a.d + "/" + a.y, uk = String(a.d).padStart(2, "0") + "/" + String(a.m + 1).padStart(2, "0") + "/" + a.y;
+        eq(items[i], a.initials + " - " + a.score + " pts - " + a.seconds + "s - " + us + " (" + uk + ")", "list item " + (i + 1));
+      });
+    });
+    T.win.eval("scores.length = 0;");
+    var nc = T.text("nextChallenge"), mm = /^Next daily challenge: (\d+\/\d+\/\d+) \(in 1 day\)$/.exec(nc);
+    ok(mm, "nextChallenge must read like: Next daily challenge: 11/29/2026 (in 1 day)  (got " + show(nc) + ")");
+    var tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    ok(mm[1] === tomorrow.toLocaleDateString("en-US") || Math.abs(new Date(mm[1]) - tomorrow) < 172800000, "The date in nextChallenge must be tomorrow's date (got " + mm[1] + ").");
+  }),
+  t("endGame: score, alert, initials and ranking", "Step 11, Tasks 4 and 5: endGame", function (T) {
+    function run(won, prompt, gold, health, secs) {
+      T.begin();
+      T.win.eval("scores.length = 0;");
+      T.setPlayer({ gold: gold, health: health, name: "Kit", className: "mage", startTime: new Date(Date.now() - secs * 1000) });
+      T.win.eval("player.startTime = new Date(Date.now() - " + secs * 1000 + ");");
+      T.set("lastSettings", { name: "Kit", className: "mage", bonusGold: 5 });
+      T.win.__promptValue = prompt;
+      T.rec("renderScores"); T.rec("startGame");
+      T.call("endGame", won);
+    }
+    var gold = ri(40, 400), health = ri(10, 100), secs = ri(2, 50);
+    run(true, "  abcdef ", gold, health, secs);
+    var a = T.alerts();
+    eq(a.length, 1, "number of alerts");
+    ok(/^Treasure found! Score: \d+$/.test(a[0]), "The alert for a win must read: Treasure found! Score: N  (got " + show(a[0]) + ")");
+    var sc = Number(/(\d+)$/.exec(a[0])[1]);
+    ok(sc >= gold + health * 2 - secs - 1 && sc <= gold + health * 2 - secs + 1, "The score must be gold + health * 2 - seconds = " + (gold + health * 2 - secs) + " (got " + sc + ").");
+    var rows = T.get("scores");
+    eq(rows.length, 1, "number of entries in scores"); eq(rows[0].initials, "ABC", "initials from \"  abcdef \" (trim, uppercase, first 3 characters)");
+    ok(T.get("gameOver") === true, "gameOver must be true after endGame.");
+    ok(T.win.__prompts.length === 1, "endGame must ask for initials with prompt().");
+    ok(/Final rank: #1/.test(T.logTexts().join(" ")), "The log must say: Final rank: #1");
+    T.call("endGame", true);
+    eq(T.alerts().length, 1, "number of alerts after calling endGame a second time (it must do nothing when gameOver is true)");
+
+    run(false, null, 0, 5, 200);
+    ok(/^Game over\. Score: 0$/.test(T.alerts()[0]), "The alert for a loss with a negative result must read: Game over. Score: 0  (the score never goes below 0). Got " + show(T.alerts()[0]));
+    eq(T.get("scores")[0].initials, "???", "initials when Cancel is pressed (prompt gives null)");
+    run(true, "   ", 50, 50, 1);
+    eq(T.get("scores")[0].initials, "???", "initials when the answer is only spaces");
+    run(true, "xy", 50, 50, 1);
+    eq(T.get("scores")[0].initials, "XY", "initials from \"xy\"");
+    ok(T.win.__confirms.some(function (c) { return /play again/i.test(c); }), "endGame must ask confirm(\"Play again?\").");
+  }),
+  t("endGame sorts the scores and offers Play again", "Step 11, Task 5", function (T) {
+    T.begin(); T.win.eval("scores.length = 0;");
+    T.win.eval("scores.push({initials:'AAA',score:100,seconds:1,date:new Date()},{initials:'BBB',score:300,seconds:1,date:new Date()},{initials:'CCC',score:200,seconds:1,date:new Date()});");
+    T.setPlayer({ gold: 150, health: 0, startTime: new Date() }); T.win.eval("player.startTime = new Date();");
+    T.set("lastSettings", { name: "Rue", className: "rogue", bonusGold: 12 });
+    T.win.__promptValue = "ZZZ"; T.win.__confirmValue = true;
+    var calls = T.rec("startGame"); T.rec("renderScores");
+    T.call("endGame", false);
+    var order = T.get("scores").map(function (s) { return s.score; });
+    eq(order, [300, 200, 150, 100], "scores after sorting (highest first; use a compare function with sort)");
+    ok(/Final rank: #3/.test(T.logTexts().join(" ")), "The log must say: Final rank: #3");
+    eq(calls.length, 1, "calls of startGame after answering OK to Play again?");
+    eq(calls[0], ["Rue", "rogue", 12], "arguments of startGame (the values stored in lastSettings)");
+    T.win.eval("scores.length = 0;");
+  }),
+  t("quitGame asks first", "Step 11, Task 6: quitGame", function (T) {
+    T.begin(); T.setPlayer(null);
+    var e = T.rec("endGame"); T.call("quitGame");
+    eq(T.win.__confirms.length, 0, "confirm calls when there is no player");
+    T.begin(); T.setPlayer({}); T.set("gameOver", true); e = T.rec("endGame"); T.call("quitGame");
+    eq(e.length, 0, "calls of endGame when the game is already over");
+    T.begin(); T.setPlayer({}); T.set("gameOver", false); e = T.rec("endGame"); T.win.__confirmValue = false; T.call("quitGame");
+    eq(e.length, 0, "calls of endGame when Cancel is pressed");
+    ok(T.win.__confirms.length === 1 && /quit/i.test(T.win.__confirms[0]), "quitGame must ask confirm(\"Quit the current game?\").");
+    T.win.__confirmValue = true; T.call("quitGame");
+    eq(e.length, 1, "calls of endGame when OK is pressed"); eq(e[0][0], false, "argument of endGame (false, the player did not win)");
+  })
+]);
+
+step(12, "Putting it all together", [
+  t("startGame builds a complete new game", "Step 4 to 11: the lines in startGame", function (T) {
+    T.begin();
+    T.win.eval("scores.length = 0;");
+    T.call("startGame", "Kit", "mage", 40);
+    ok(!T.el("gameArea").classList.contains("hidden"), "The game screen must be shown after startGame (showGameScreen()).");
+    eq(T.get("player.name"), "Kit", "player.name"); eq(T.get("player.health"), 70, "player.health for a mage"); eq(T.get("player.gold"), 40, "player.gold");
+    eq(T.get("map.length"), 6, "map rows"); eq(T.get("visited"), ["0,0"], "visited at the start");
+    eq(T.doc.querySelectorAll("#grid .cell").length, 36, "number of cells drawn");
+    ok(T.text("banner").indexOf("Kit") !== -1, "The banner must show the name.");
+    ok(T.text("statStarted").length > 5, "The Started line (statStarted) must show the start time.");
+    ok(/\d+/.test(T.text("statHealth")) && T.text("statName") === "Kit", "The Stats panel must be filled in at the start (renderStats).");
+    ok(/points to the Key/.test(T.text("hintTarget")) && T.text("hint").length > 5, "The hint must be shown at the start (updateHint).");
+    eq(T.logTexts()[0], "The hunt begins!", "The first log line");
+    ok(/^Window \d+ x \d+/.test(T.text("screenInfo")), "The Screen line must be filled in (applyScreenSize).");
+    ok(/Next daily challenge/.test(T.text("nextChallenge")), "The next daily challenge line must be filled in (renderScores).");
+  }),
+  t("A short game from start to finish", "All the steps working together", async function (T) {
+    T.begin(); T.win.eval("scores.length = 0;");
+    T.call("startGame", "Kit", "warrior", 0);
+    var g = T.grid("empty"); g[0][1] = "key"; g[0][2] = "treasure";
+    T.setMap(g); T.set("keyRow", 0); T.set("keyCol", 1); T.set("treasureRow", 0); T.set("treasureCol", 2);
+    T.win.__promptValue = "TST"; T.win.__confirmValue = false;
+    T.call("movePlayer", "right");
+    ok(T.get("player.inventory").indexOf("Key") !== -1, "After stepping on the Key tile, the Key must be in the pack.");
+    ok(T.text("inventory").indexOf("Key") !== -1, "The Inventory list on the page must show the Key.");
+    ok(/points to the treasure chest/.test(T.text("hintTarget")), "After the Key is found the hint must point to the treasure chest.");
+    T.call("movePlayer", "right");
+    await wait(300);
+    eq(T.alerts().length, 1, "number of alerts at the end of the game");
+    ok(/Treasure found/.test(T.alerts()[0]), "The ending alert must say: Treasure found! Score: N");
+    eq(T.get("scores").length, 1, "entries in the high-score list");
+    ok(T.doc.querySelectorAll("#scores li").length === 1, "The High scores list on the page must show the new entry.");
+    eq(T.get("scores")[0].initials, "TST", "initials in the list");
+  })
+]);
+
+/* ============================================================
+   Running everything
+   ============================================================ */
+function hash32(s) {
+  var h = 0x811c9dc5;
+  for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+function completionCode(name, n) {
+  var key = name.trim().toLowerCase().replace(/\s+/g, " ") + "|step" + n + "|treasure-hunter";
+  return hash32(key).toString(36).toUpperCase().padStart(6, "0").slice(-6);
+}
+
+function loadFrame(htmlText, jsText) {
+  return new Promise(function (resolve) {
+    var frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-modals");
+    frame.style.cssText = "position:absolute;left:-10000px;top:0;width:900px;height:700px;border:0;";
+    document.body.appendChild(frame);
+    frame.onload = function () {
+      var w = frame.contentWindow;
+      resolve({ frame: frame, logs: (w.__logs || []).slice(), errors: (w.__errors || []).slice() });
+    };
+    frame.srcdoc = buildSrcdoc(htmlText, jsText);
+  });
+}
+
+async function runAll(htmlText, jsText) {
+  var loaded = await loadFrame(htmlText, jsText);
+  var T = makeContext(loaded.frame, htmlText, jsText, loaded);
+  var out = { loadErrors: loaded.errors, steps: [] };
+  for (var s = 0; s < STEPS.length; s++) {
+    var st = STEPS[s], res = { n: st.n, title: st.title, tests: [] };
+    for (var i = 0; i < st.tests.length; i++) {
+      var test = st.tests[i], r = { name: test.name, where: test.where, pass: true, msg: "" };
+      try {
+        if (loaded.errors.length && /Unexpected|SyntaxError|Invalid or unexpected|missing \)/.test(loaded.errors.join(" "))) {
+          throw new Fail("game.js has a syntax error, so nothing in it can run: " + loaded.errors[0]);
+        }
+        await test.run(T);
+      } catch (e) {
+        r.pass = false;
+        r.msg = (e instanceof Fail) ? e.message : (e && e.name ? e.name + ": " : "") + (e && e.message ? e.message : String(e));
+        if (!(e instanceof Fail)) { r.msg = "The code stopped with an error: " + r.msg; }
+      }
+      res.tests.push(r);
+    }
+    out.steps.push(res);
+  }
+  T.begin();
+  loaded.frame.remove();
+  return out;
+}
+window.__runAll = runAll;
+
+/* ---------- page wiring ---------- */
+var chosen = { html: null, js: null };
+var whoBox = document.getElementById("who"), filesBox = document.getElementById("files"), runBtn = document.getElementById("run");
+var info = document.getElementById("fileinfo");
+
+function readText(file) {
+  return new Promise(function (res, rej) {
+    var fr = new FileReader();
+    fr.onload = function () { res(fr.result); };
+    fr.onerror = function () { rej(fr.error); };
+    fr.readAsText(file);
+  });
+}
+function refreshButton() { runBtn.disabled = !(chosen.html !== null && chosen.js !== null); }
+
+filesBox.addEventListener("change", async function () {
+  chosen = { html: null, js: null };
+  var names = [];
+  for (var i = 0; i < filesBox.files.length; i++) {
+    var f = filesBox.files[i];
+    if (/\.html?$/i.test(f.name) && /index/i.test(f.name)) { chosen.html = await readText(f); names.push(f.name + " (page)"); }
+    else if (/\.js$/i.test(f.name)) { chosen.js = await readText(f); names.push(f.name + " (code)"); }
+    else { names.push(f.name + " (ignored: choose index.html and game.js)"); }
+  }
+  info.textContent = names.length ? "Chosen: " + names.join(", ") : "No files chosen yet.";
+  if (chosen.html === null || chosen.js === null) { info.textContent += "  Both index.html and game.js are needed."; }
+  refreshButton();
+});
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+runBtn.addEventListener("click", async function () {
+  var name = whoBox.value.trim();
+  runBtn.disabled = true; runBtn.textContent = "Checking...";
+  var host = document.getElementById("results");
+  host.innerHTML = "";
+  var out;
+  try { out = await runAll(chosen.html, chosen.js); }
+  catch (e) { host.innerHTML = '<div class="card">The checker could not run: ' + esc(e && e.message ? e.message : e) + "</div>"; runBtn.textContent = "Run the checks"; refreshButton(); return; }
+
+  var total = 0, passed = 0, greenSteps = 0, html = "", codes = [];
+  out.steps.forEach(function (s) {
+    var p = s.tests.filter(function (x) { return x.pass; }).length;
+    total += s.tests.length; passed += p;
+    var all = p === s.tests.length; if (all) { greenSteps++; }
+    html += '<div class="card step ' + (all ? "pass" : "fail") + '"><h2><span>' + (s.n === 12 ? "Final: " : "Step " + s.n + ": ") + esc(s.title) + '</span><span class="badge">' + p + " of " + s.tests.length + " passed</span></h2>";
+    if (all) {
+      if (name) { codes.push("S" + s.n + ":" + completionCode(name, s.n)); }
+      html += name ? '<div>Completion code: <span class="code">' + completionCode(name, s.n) + "</span></div>" : '<div class="small">Type a name at the top and run again to get a completion code.</div>';
+    }
+    html += '<ul class="tests">';
+    s.tests.forEach(function (x) {
+      html += '<li><div class="' + (x.pass ? "ok" : "no") + '">' + esc(x.name) + "</div>";
+      if (!x.pass) { html += '<div class="msg">' + esc(x.msg) + '</div><div class="hint">Look at: ' + esc(x.where) + "</div>"; }
+      html += "</li>";
+    });
+    html += "</ul></div>";
+  });
+  html += '<div class="card"><h2 style="margin:0 0 .3rem;font-size:1.1rem">Submission line</h2>';
+  if (!name) { html += '<p class="small">Type the name from Canvas in the Name box at the top and run again to get the submission line.</p>'; }
+  else if (!codes.length) { html += '<p class="small">No step is fully green yet, so there are no codes to submit.</p>'; }
+  else {
+    html += '<p class="small">Paste this line into the text box of the Canvas submission. It holds the name the codes belong to.</p><textarea id="subline" readonly rows="3" style="width:100%;box-sizing:border-box;font-family:ui-monospace,Menlo,Consolas,monospace;padding:.5rem"></textarea><button id="copyline" type="button">Copy the line</button>';
+  }
+  html += '</div>';
+  host.innerHTML = html;
+  var sl = document.getElementById("subline");
+  if (sl) {
+    sl.value = "Treasure Hunter | Name: " + name.replace(/\s+/g, " ") + " | " + codes.join(" ");
+    document.getElementById("copyline").addEventListener("click", function () { sl.select(); try { document.execCommand("copy"); this.textContent = "Copied"; } catch (e) { this.textContent = "Select the line and copy it"; } });
+  }
+  var oc = document.getElementById("overallCard"); oc.style.display = "block";
+  document.getElementById("overall").textContent = passed + " of " + total + " checks passed" + (passed === total ? ". Everything works. Nice work." : ". Fix the red items and run again.");
+  runBtn.textContent = "Run the checks"; refreshButton();
+});
+</script>
+</body>
+</html>
