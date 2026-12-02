@@ -47,6 +47,7 @@ function startUp() {
   // TODO (Step 1): log the loaded message and put the game title in the heading
   console.log("GAME LOADED: " + GAME_TITLE);
   document.getElementById("gameTitle").textContent = GAME_TITLE;
+  showClassInfo()
 }
 // TODO (Step 1): run startUp when the window finishes loading
 window.onload = startUp;
@@ -81,32 +82,68 @@ function practiceBasics() {
 function renderStats(name, health, gold, steps) {
   // TODO (Step 2): write the five formatted stats into the page
   // ids: statName, statHealth, statGold, statSteps, statGoldPerStep
-  
+  document.getElementById("statName").textContent = name
+  document.getElementById("statHealth").textContent = `${health} / ${MAX_HEALTH} (${((health / MAX_HEALTH) * 100).toFixed(1)}%)`
+  document.getElementById("statGold").textContent = gold.toLocaleString("en-US")
+  document.getElementById("statSteps").textContent = steps
+  document.getElementById("statGoldPerStep").textContent = steps === 0 ? "0" : (gold / steps).toPrecision(3)
 }
 
 
 /* ================= STEP 3: start form ================= */
 function highlightField(field) {
   // TODO (Step 3): give the field a light background color
+  field.style.backgroundColor = "#fff7d6"
 }
 function unhighlightField(field) {
   // TODO (Step 3): remove the background color again
+  field.style.backgroundColor = ""
 }
 function countName() {
   // TODO (Step 3): show "length / 12" in the element with id nameCount
+  const name = document.getElementById("playerName").value
+  let length = name.length
+  document.getElementById("nameCount").textContent = length + " / 12"
 }
 function showClassInfo() {
   // TODO (Step 3): show the description of the chosen class in the element with id classInfo
+  const playerClass = document.getElementById("playerClass").value
+  const chosenClass = CLASSES[playerClass].description
+  document.getElementById("classInfo").textContent = chosenClass
 }
 
 function validateStart(name, bonusText) {
   // TODO (Step 3): return an error message (string), or "" when everything is valid
+  const playerName = name.trim().toLowerCase()
+  const bonus = parseInt(bonusText, 10)
+  if (playerName == "") {
+    return "Name cannot be blank."
+  }
+  if (playerName == "admin") {
+    return "The name 'admin' is reserved."
+  }
+  if (isNaN(bonus)) {
+    return "Bonus gold must be a number."
+  }
+  if (bonus < 0 || bonus > 100) {
+    return "Bonus gold must be between 0 and 100."
+  }
   return "";
 }
 
 function handleStart(event) {
   // TODO (Step 3): stop the default submit, read the three fields, validate,
   //                show the error or call startGame; use try / catch / finally
+  event.preventDefault()
+  try {
+
+  }
+  catch (err) {
+
+  }
+  finally {
+    
+  }
 }
 
 

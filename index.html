@@ -26,13 +26,13 @@
   <!-- START SCREEN -->
   <section id="startScreen">
     <!-- STEP 3: event attributes are added to the form and its fields (see the guide) -->
-    <form id="startForm" method="get" action="#">
+    <form id="startForm" method="get" action="#" onsubmit="return handleStart(event)">
       <label for="playerName">Name</label>
-      <input type="text" id="playerName" name="playerName" maxlength="12">
+      <input type="text" id="playerName" name="playerName" maxlength="12" onfocus="highlightField(this)" onblur="unhighlightField(this)" onkeyup="countName()">
       <span id="nameCount">0 / 12</span>
 
       <label for="playerClass">Class</label>
-      <select id="playerClass" name="playerClass">
+      <select id="playerClass" name="playerClass" onchange="showClassInfo()">
         <option value="warrior">Warrior</option>
         <option value="rogue">Rogue</option>
         <option value="mage">Mage</option>
@@ -40,7 +40,7 @@
       <p id="classInfo"></p>
 
       <label for="bonusGold">Bonus gold (0 to 100)</label>
-      <input type="text" id="bonusGold" name="bonusGold" value="0">
+      <input type="text" id="bonusGold" name="bonusGold" value="0" onfocus="highlightField(this)" onblur="unhighlightField(this)">
 
       <button type="submit">Start the hunt</button>
       <p id="formError" class="error"></p>
