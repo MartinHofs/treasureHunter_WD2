@@ -136,13 +136,24 @@ function handleStart(event) {
   //                show the error or call startGame; use try / catch / finally
   event.preventDefault()
   try {
-
+    const nameBox = document.forms["startForm"].elements["playerName"]
+    const name = nameBox.value.trim()
+    const className = document.getElementById("playerClass").value
+    const bonusText = document.getElementById("bonusGold").value
+    const message = validateStart(name, bonusText)
+    if (message !== "") {
+      document.getElementById("formError").textContent = message
+      return
+    }
+    document.getElementById("formError").textContent = ""
+    nameBox.value = name
+    startGame(name, className, parseInt(bonusText, 10))
   }
   catch (err) {
-
+    document.getElementById("formError").textContent = "Something went wrong: " + err.message
   }
   finally {
-    
+    console.log("Start form processed");
   }
 }
 
@@ -150,27 +161,116 @@ function handleStart(event) {
 /* ================= STEP 4: player object and Date ================= */
 function createPlayer(name, className, bonusGold) {
   // TODO (Step 4): return an object with properties and methods (see the guide)
-  return null;
+  // A method is a function stored inside an object. Written as name: function (parameters) { ... },. Inside it, this means the player object itself, so this.health is the player's health.
+  return {
+    name: name,
+    className: className,
+    health: CLASSES[className].health,
+    attack: CLASSES[className].attack,
+    gold: bonusGold,
+    steps: 0,
+    row: 0,
+    col: 0,
+    inventory: [],
+    startTime: new Date(),
+    takeDamage: function (amount) {
+      this.health -= amount;
+      if (this.health < 0) {
+        this.health = 0;
+      }
+      console.log(`${this.name} took ${amount} damage and now has ${this.health} health.`);
+    },
+    heal: function (amount) {
+      this.health += amount;
+      if (this.health > MAX_HEALTH) {
+        this.health = MAX_HEALTH;
+      }
+      console.log(`${this.name} healed ${amount} and now has ${this.health} health.`);
+    },
+    addGold: function (amount) {
+      this.gold += amount;
+      console.log(`${this.name} gained ${amount} gold and now has ${this.gold} gold.`);
+    },
+    isAlive: function () {
+      return this.health > 0;
+    },
+    getStartLabel: function () {
+      const month = this.startTime.getMonth() + 1;
+      const day = this.startTime.getDate();
+      const year = this.startTime.getFullYear();
+      const hours = this.startTime.getHours();
+      const minutes = String(this.startTime.getMinutes()).padStart(2, "0");
+      return `${month}/${day}/${year} ${hours}:${minutes}`;
+    },
+    getElapsedSeconds: function () {
+      const elapsedSeconds = Math.round((new Date() - this.startTime) / 1000)
+      return elapsedSeconds
+    }
+  };
 }
 
 
 /* ================= STEP 5: the map (2D array) ================= */
 function randomInt(max) {
   // TODO (Step 5): return a random whole number from 0 up to max - 1
-  return 0;
+  return Math.floor(Math.random() * max);
 }
 
 function placeTiles(grid, type, count) {
   // TODO (Step 5): place "count" tiles of "type" on random "empty" tiles, never at row 0 column 0
+  let placed = 0;
+  while (placed < count) {
+    const r = randomInt(GRID_SIZE);
+    const c = randomInt(GRID_SIZE);
+    if (grid[r][c] === "empty" && !(r === 0 && c === 0)) {
+      grid[r][c] = type;
+      placed++;
+      if (type === "treasure") {
+        treasureRow = r;
+        treasureCol = c;
+      } else if (type === "key") {
+        keyRow = r;
+        keyCol = c;
+      }
+    }
+  }
 }
 
 function practiceLoops() {
   // TODO (Step 5): three loop exercises that count down and count by steps (see the guide)
+  let line = "";
+  for (let i = 10; i >= 1; i--) {
+    line += i + " ";
+  }
+  console.log(line.trim());
+  let total = 0;
+  for (let i = 2; i <= 20; i+= 2) {
+    total += i;
+  }
+  console.log(total)
+  let list = [];
+  for (let i = 100; i > 0; i -= 25) {
+    list.push(i)
+  }
+  console.log(list)
 }
 
 function buildMap() {
   // TODO (Step 5): build and return the 2D array, then place the tiles
-  return [];
+  const grid = [];
+  for (let r = 0; r < GRID_SIZE; r++) {
+    const row = [];
+    for (let c = 0; c < GRID_SIZE; c++) {
+      row.push("empty");
+    }
+    grid.push(row);
+  }
+  placeTiles(grid, "treasure", 1)
+  placeTiles(grid, "key", 1)
+  placeTiles(grid, "trap", 6)
+  placeTiles(grid, "loot", 8)
+  placeTiles(grid, "enemy", 2)
+  return grid;
 }
 
 // GIVEN: prints the map to the console, one row per line
@@ -184,14 +284,46 @@ function printMap(grid) {
 /* ================= STEP 6: drawing the grid (DOM) ================= */
 function addLog(message) {
   // TODO (Step 6): append a <p> with the message to the element with id log, and also show the message in the element with id lastEvent
+  const p = document.createElement("p");
+  p.textContent = message;
+  const log = document.getElementById("log");
+  log.appendChild(p);
+  log.scrollTop = log.scrollHeight;
+  document.getElementById("lastEvent").textContent = message
+  console.log(message.textContent)
 }
 
 function setBanner(name, className) {
   // TODO (Step 6): fill the element with id banner (the name appears in bold)
+  const banner = document.getElementById("banner")
+  banner.innerHTML = "Exploring as <strong>" + name + "</strong> the " + className
+  console.log(banner.innerHTML)
 }
 
 function renderGrid() {
   // TODO (Step 6): redraw every cell of the grid
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  grid.style.gridTemplateColumns = "repeat(" + GRID_SIZE + ", var(--cell))"
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      cell.setAttribute("data-row", r);
+      cell.setAttribute("data-col", c);
+      const key = r + "," + c;
+      if (r === player.row && c === player.col) {
+        cell.textContent = "P";
+        cell.classList.add("player");
+      } else if (visited.includes(key)) {
+        cell.textContent = TILE_SYMBOLS[map[r][c]];
+        cell.classList.add("revealed", map[r][c]);
+      } else {
+        cell.textContent = "?";
+      }
+      grid.appendChild(cell);
+    }
+  }
 }
 
 // GIVEN helpers
@@ -309,10 +441,11 @@ function startGame(name, className, bonusGold) {
   document.getElementById("log").textContent = "";
 
   // Each later step adds lines here, in this order:
-  // STEP 4: player = createPlayer(name, className, bonusGold);
-  // STEP 5: map = buildMap();  then  printMap(map);
+  player = createPlayer(name, className, bonusGold);
+  map = buildMap();
+  printMap(map);
   // STEP 6: showGameScreen();  setBanner(...);  addLog("The hunt begins!");
-  // STEP 4: show player.getStartLabel() in the element with id statStarted
+    document.getElementById("statStarted").textContent = player.getStartLabel();
   // STEP 11: applyScreenSize();  renderScores();
   // STEP 9: updateHint();
   // STEP 6: renderGrid();
