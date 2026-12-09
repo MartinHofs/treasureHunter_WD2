@@ -220,8 +220,8 @@ function placeTiles(grid, type, count) {
   // TODO (Step 5): place "count" tiles of "type" on random "empty" tiles, never at row 0 column 0
   let placed = 0;
   while (placed < count) {
-    const r = randomInt(GRID_SIZE);
-    const c = randomInt(GRID_SIZE);
+    const r = randomInt(GRID_SIZE); // row
+    const c = randomInt(GRID_SIZE); // column
     if (grid[r][c] === "empty" && !(r === 0 && c === 0)) {
       grid[r][c] = type;
       placed++;
@@ -322,8 +322,16 @@ function renderGrid() {
         cell.textContent = "?";
       }
       grid.appendChild(cell);
+      cell.onmouseover = function () {
+        document.getElementById("hoverInfo").textContent = "Row " + r + ", Column " + c
+      };
+      cell.onmouseout = function () {
+        document.getElementById("hoverInfo").textContent = ""
+      }
     }
   }
+  console.log("Cells drawn: " + document.getElementsByClassName("cell").length);
+  console.log("Div elements on page: " + document.getElementsByTagName("div").length);
 }
 
 // GIVEN helpers
@@ -345,22 +353,81 @@ function renderInventory() {
 /* ================= STEP 7: movement and keyboard ================= */
 function movePlayer(direction) {
   // TODO (Step 7): move the player one tile; return true when moved, false otherwise
-  return false;
+  if (player === null || gameOver) {
+    return false;
+  }
+  let newRow = player.row;
+  let newCol = player.col;
+  switch (direction) {
+    case "up":
+      newRow--;
+      break;
+    case "down":
+      newRow++;
+      break;
+    case "left":
+      newCol--;
+      break;
+    case "right":
+      newCol++;
+      break;
+    default:
+      return false;
+  }
+  newRow = Math.min(Math.max(newRow, 0), GRID_SIZE - 1);
+  newCol = Math.min(Math.max(newCol, 0), GRID_SIZE - 1);
+  if (newRow === player.row && newCol === player.col) {
+    addLog("A wall blocks the way.");
+  }
+  player.row = newRow;
+  player.col = newCol;
+  player.steps++;
+  const key = newRow + "," + newCol;
+  const isFirstVisit = !visited.includes(key)
+  if (isFirstVisit) {
+    visited.push(key)
+  }
+  afterMove(isFirstVisit);
+  return true;
 }
 
 function handleKey(event) {
   // TODO (Step 7): translate keys into directions and call movePlayer
+  let direction = "";
+  switch (event.key) {
+    case "ArrowUp":
+    case "w":
+      direction = "up"
+      break
+    case "ArrowDown":
+    case "s":
+      direction = "down"
+      break
+    case "ArrowLeft":
+    case "a":
+      direction = "left"
+      break
+    case "ArrowRight":
+    case "d":
+      direction = "right"
+      break
+  }
+  if (direction != "") {
+    event.preventDefault();
+    movePlayer(direction);
+  }
 }
 // TODO (Step 7): listen for the keydown event on the document
+document.addEventListener("keydown", handleKey);
 
 // GIVEN: runs after every move; each later step enables one more line
 function afterMove(isFirstVisit) {
   let result = "";
   // STEP 8: result = resolveTile(isFirstVisit);
   // STEP 9: updateHint();
-  // STEP 7: renderGrid();
-  // STEP 7: renderStats(player.name, player.health, player.gold, player.steps);
-  // STEP 7: renderInventory();
+  renderGrid();
+  renderStats(player.name, player.health, player.gold, player.steps);
+  renderInventory();
   if (result === "won") {
     setTimeout(function () { endGame(true); }, 100);
   } else if (result === "lost") {
@@ -372,11 +439,20 @@ function afterMove(isFirstVisit) {
 /* ================= STEP 8: tile outcomes and inventory ================= */
 function hasItem(name) {
   // TODO (Step 8): true when the inventory holds the item
-  return false;
+  return player.inventory.indexOf(name) !== -1;
 }
 
 function addItem(item) {
   // TODO (Step 8): add an item (rules in the guide)
+  if (player.inventory.length >= 3) {
+    addLog("The pack is full. " + item + " was left behind.");
+    return;
+  }
+  if (item === "Rope" || item === "Key") {
+    player.inventory.push(item)
+  } else {
+    player.inventory.unshift(item)
+  }
 }
 
 function useFirstItem() {
@@ -444,10 +520,14 @@ function startGame(name, className, bonusGold) {
   player = createPlayer(name, className, bonusGold);
   map = buildMap();
   printMap(map);
-  // STEP 6: showGameScreen();  setBanner(...);  addLog("The hunt begins!");
-    document.getElementById("statStarted").textContent = player.getStartLabel();
+  showGameScreen();
+  setBanner(name, className);
+  renderGrid()
+  addLog("The hunt begins!");
+  document.getElementById("statStarted").textContent = player.getStartLabel();
   // STEP 11: applyScreenSize();  renderScores();
   // STEP 9: updateHint();
   // STEP 6: renderGrid();
-  // STEP 7: renderStats(...);  renderInventory();
+  renderStats(player.name, player.health, player.gold, player.steps);
+  renderInventory();
 }
