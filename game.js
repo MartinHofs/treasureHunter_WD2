@@ -45,7 +45,7 @@ const scores = [];
 
 function startUp() {
   // TODO (Step 1): log the loaded message and put the game title in the heading
-  console.log("GAME LOADED: " + GAME_TITLE);
+  console.log("Game loaded: " + GAME_TITLE);
   document.getElementById("gameTitle").textContent = GAME_TITLE;
   showClassInfo()
 }
@@ -75,7 +75,7 @@ function practiceBasics() {
   console.log(typeof("5"), typeof(5), typeof(true), typeof(null), typeof(undefined))
   console.log("5" + 3, Number("5") + 3)
   console.log(parseInt("42px"), parseFloat("3.75abc"), parseInt("abc"), isNaN(parseInt("abc")))
-  console.log("She said 'go' and left")
+  console.log('She said "go" and left')
   console.log("It's a trap")
 }
 
@@ -120,7 +120,7 @@ function validateStart(name, bonusText) {
     return "Name cannot be blank."
   }
   if (playerName == "admin") {
-    return "The name 'admin' is reserved."
+    return 'The name "admin" is reserved.'
   }
   if (isNaN(bonus)) {
     return "Bonus gold must be a number."
@@ -378,6 +378,7 @@ function movePlayer(direction) {
   newCol = Math.min(Math.max(newCol, 0), GRID_SIZE - 1);
   if (newRow === player.row && newCol === player.col) {
     addLog("A wall blocks the way.");
+    return false
   }
   player.row = newRow;
   player.col = newCol;
@@ -423,8 +424,8 @@ document.addEventListener("keydown", handleKey);
 // GIVEN: runs after every move; each later step enables one more line
 function afterMove(isFirstVisit) {
   let result = "";
-  // STEP 8: result = resolveTile(isFirstVisit);
-  // STEP 9: updateHint();
+  result = resolveTile(isFirstVisit);
+  updateHint();
   renderGrid();
   renderStats(player.name, player.health, player.gold, player.steps);
   renderInventory();
@@ -457,18 +458,98 @@ function addItem(item) {
 
 function useFirstItem() {
   // TODO (Step 8): use up the first item (rules in the guide)
+  if (player === null || gameOver) {
+    return;
+  }
+  const first = player.inventory[0]
+  if (first === undefined) {
+    addLog("Nothing to use.")
+    return
+  }
+  if (first === "Rope" || first === "Key") {
+    addLog(first + " cannot be used up. It works while carried.")
+    return
+  }
+  const item = player.inventory.shift();
+  if (item === "Healing Herb") {
+    player.heal(20)
+    addLog("Healing Herb used: +20 health.")
+  } else if (item === "Gem") {
+     	player.addGold(25)
+    addLog("Gem used: +25 gold.")  
+  } else {
+    player.addGold(15)
+    addLog(item + "used: +15 gold.")
+  }
+  renderStats(player.name, player.health, player.gold, player.steps)
+  renderInventory()
 }
 
 function dropLastItem() {
   // TODO (Step 8)
+  if (player === null || gameOver) {
+    return;
+  }
+  const last = player.inventory[player.inventory.length - 1]
+  if (last === undefined) {
+    addLog("Nothing to drop.")
+    return
+  }
+  if (last === "Key") {
+    addLog("The Key is needed to open the chest and cannot be dropped.")
+    return
+  }
+  player.inventory.pop()
+  addLog(last + " dropped.")
+  renderInventory()
 }
 
 function sortInventory() {
   // TODO (Step 8)
+  player.inventory.sort()
+  renderInventory()
 }
 
 function resolveTile(isFirstVisit) {
   // TODO (Step 8): handle the tile under the player (trap, loot, enemy, key, treasure); return "won", "lost" or ""
+  const tile = map[player.row][player.col]
+  if (tile === "trap" && isFirstVisit) {
+    const damage = hasItem("Rope") ? Math.ceil(TRAP_DAMAGE / 2) : TRAP_DAMAGE
+    player.takeDamage(damage)
+    addLog("Trap! -" + damage + " health.")
+  } else if (tile === "loot") {
+    const amount = (randomInt(5) + 1) * 10
+    const item = LOOT_ITEMS[randomInt(LOOT_ITEMS.length)]
+    player.addGold(amount)
+    addLog("Loot! +" + amount + " gold and " + item + ".")
+    addItem(item)
+    map[player.row][player.col] = "empty"
+  } else if (tile === "enemy") {
+    startFight()
+  } else if (tile === "key") {
+    if (player.inventory.length >= 3) {
+      const dropped = player.inventory.pop()
+      addLog("The pack was full. " + dropped + " was dropped to make room for the Key.")
+    }
+    addItem("Key")
+    addLog("Key found! It opens the treasure chest.")
+    map[player.row][player.col] = "empty"
+    bestDistance = Infinity
+  } else if (tile === "treasure") {
+    if (hasItem("Key")) {
+      addLog("The Key turns. The treasure chest is open!")
+      return "won"
+    } else {
+      addLog("The treasure chest is locked. Find the Key (K).")
+    }
+  }
+  if (player.steps % FATIGUE_EVERY === 0 && player.isAlive()) {
+    player.takeDamage(1);
+    addLog("Fatigue: -1 health.")
+  }
+  if (!player.isAlive()) {
+    return "lost"
+  }
   return "";
 }
 
@@ -476,6 +557,34 @@ function resolveTile(isFirstVisit) {
 /* ================= STEP 9: hot / cold ================= */
 function updateHint() {
   // TODO (Step 9): distance to the next goal (the Key until the Key is carried, then the treasure) and a hot/cold message
+  let targetRow = treasureRow
+  let targetCol = treasureCol
+  let targetName = "the treasure chest"
+  if (!hasItem("Key")) {
+    targetRow = keyRow
+    targetCol = keyCol
+    targetName = "the Key"
+  }
+  document.getElementById("hintTarget").textContent = "The hint points to " + targetName + "."
+  const rowDiff = player.row - targetRow
+  const colDiff = player.col - targetCol
+  const distance = Math.sqrt(Math.pow(rowDiff, 2) + Math.pow(colDiff, 2))
+  const movesAway = Math.abs(rowDiff) + Math.abs(colDiff)
+  const rounded = Math.round(distance * 10) / 10
+  let word
+  if (distance <= 1.5) {
+    word = "Burning hot"
+  } else if (distance <= 3) {
+    word = "Warm"
+  } else if (distance <= 4.5) {
+    word = "Cool"
+  } else {
+    word = "Cold"
+  }
+  bestDistance = Math.min(bestDistance, distance)
+  const bestRounded = Math.round(bestDistance * 10) / 10
+  document.getElementById("hint").textContent = word + ": about " + Math.ceil(distance) + " tiles away (" + movesAway + " moves, straight line " + rounded + ")"
+  document.getElementById("bestDistance").textContent = "Closest approach so far: " + bestRounded
 }
 
 
