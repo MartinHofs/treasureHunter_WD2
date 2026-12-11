@@ -591,26 +591,115 @@ function updateHint() {
 /* ================= STEP 10: the fight loop ================= */
 function startFight() {
   // TODO (Step 10): fight loop between the player and an enemy object
-  addLog("An enemy blocks the way. (fight not written yet)");
+  const enemy = { name: "Goblin", health: 30, attack: 8 }
+  addLog("A " + enemy.name + " attacks!")
+  for (const key in enemy) {
+    addLog(" " + key + ": " + enemy[key])
+  }
+  let round = 0
+  do {
+    round++
+    if (round > 30) {
+      addLog("The goblin runs off.")
+      break
+    }
+    const playerRoll = randomInt(6) + 1
+    const enemyRoll = randomInt(6) + 1
+    if (playerRoll === enemyRoll) {
+      addLog("Round " + round + ": both sides miss.")
+      continue
+    } else if (playerRoll > enemyRoll) {
+      enemy.health = Math.max(0, enemy.health - player.attack)
+      addLog("Round " + round + ": hit for " + player.attack + ". " + enemy.name + " health " + enemy.health)
+    } else {
+      player.takeDamage(enemy.attack)
+      addLog("Round " + round + ": " + enemy.name + "hit for " + enemy.attack + ". Player health " + player.health + ".")
+    }
+  } while (enemy.health > 0 && player.isAlive())
+  if (player.isAlive() && enemy.health <= 0) {
+    player.addGold(20)
+    addLog("Goblin defeated! +20 gold")
+    map[player.row][player.col] = "empty"
+  } else if (!player.isAlive()) {
+    addLog("The goblin wins this fight.")
+  }
 }
 
 
 /* ================= STEP 11: ending the game ================= */
 function applyScreenSize() {
   // TODO (Step 11): show window and screen size; pick a cell size from the window width
+  document.getElementById("screenInfo").textContent = "Window " + window.innerWidth + " x " + window.innerHeight + ", screen " + screen.width + " x " + screen.height + "."
+  let size
+  if (window.innerWidth < 600) {
+    size = "40px"
+  } else {
+    size = "56px"
+  }
+  document.documentElement.style.setProperty("--cell", size)
 }
+window.onresize = applyScreenSize
 
 function renderScores() {
   // TODO (Step 11): list the top 3 scores; show the next daily challenge date
+  const list = document.getElementById("scores")
+  list.innerHTML = ""
+  for (let i = 0; i < 3 && i < scores.length; i++) {
+    const entry = scores[i]
+    const usDate = entry.date.toLocaleDateString("en-US")
+    const ukDate = entry.date.toLocaleDateString("en-GB")
+    const li = document.createElement("li")
+    li.textContent = entry.initials + " - " + entry.score + " pts - " + entry.seconds + "s - " + usDate + " (" + ukDate + ")"
+    list.appendChild(li)
+  }
+  const today = new Date()
+  const tomorrow = new Date(today)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const days = Math.round((tomorrow - today) / (1000 * 60 * 60 * 24))
+  const usDate = tomorrow.toLocaleDateString("en-US")
+  document.getElementById("nextChallenge").textContent = "Next daily challenge: " + usDate + " (in " + days + " day)"
 }
 
 function endGame(won) {
   // TODO (Step 11): final score, dialogs, high score list
   console.log("endGame called. won =", won);
+  if (gameOver) {
+    return
+  }
+  gameOver = true
+  const seconds = player.getElapsedSeconds()
+  const score = Math.max(0, player.gold + player.health * 2 - seconds)
+  if (won) {
+    alert("Treasure found! Score: " + score)
+  } else {
+    alert("Game over. Score: " + score)
+  }
+  let initials = prompt("Enter 3 initials")
+  if (initials === null || initials.trim() === "") {
+    initials = "???"
+  } else {
+    initials = initials.trim().toUpperCase().slice(0, 3)
+  }
+  const entry = { initials: initials, score: score, seconds: seconds, date: new Date() }
+  scores.push(entry)
+  scores.sort((a, b) => b.score - a.score)
+   const rankMessage = "Final rank: #" + (scores.indexOf(entry) + 1)
+  console.log(rankMessage)
+  addLog(rankMessage)
+  renderScores()
+  if (confirm("Play again?")) {
+    startGame(lastSettings.name, lastSettings.className, lastSettings.bonusGold)
+  }
 }
 
 function quitGame() {
   // TODO (Step 11): confirm before quitting
+  if (player === null || gameOver) {
+    return
+  }
+  if (confirm("Quit the current game?")) {
+    endGame(false)
+  }
 }
 
 
@@ -634,9 +723,10 @@ function startGame(name, className, bonusGold) {
   renderGrid()
   addLog("The hunt begins!");
   document.getElementById("statStarted").textContent = player.getStartLabel();
-  // STEP 11: applyScreenSize();  renderScores();
-  // STEP 9: updateHint();
-  // STEP 6: renderGrid();
+  applyScreenSize();
+  renderScores();
+  updateHint();
+  renderGrid();
   renderStats(player.name, player.health, player.gold, player.steps);
   renderInventory();
 }

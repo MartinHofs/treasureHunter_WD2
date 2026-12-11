@@ -17,16 +17,23 @@
   <script>
     // TODO (Step 12, part A): call document.write while the page is still loading
     //                         (directly in this script block) and note where the text appears.
+    document.write("Hello from part A")
 
     function writeAfterLoad() {
       // TODO (Step 12, part B): call document.write here (runs after the page has loaded)
       //                         and note what happens to the rest of the page.
+      document.write("Hello from part B")
     }
 
     // TODO (Step 12, part C): put the result of eval("2 + 3 * 4") in the element with id evalResult
+    document.getElementById("evalResult").textContent = eval("2 + 3 * 4")
 
     function compareProperties() {
       // TODO (Step 12, part D): log innerHTML, innerText and textContent of the element with id demo
+      const demo = document.getElementById("demo")
+      console.log(demo.innerHTML)
+      console.log(demo.innerText)
+      console.log(demo.textContent)
     }
   </script>
 </body>
